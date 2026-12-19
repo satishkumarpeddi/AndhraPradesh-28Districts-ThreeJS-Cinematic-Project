@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import DATA from '../data.js';
 import MAP from '../mapdata.js';
-import {build,palm,tree,mats,M} from '../objects/models.js';
+const M=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.65,metalness:0,...o});
 
 const FPS=30,LEN=DATA.length,SN=DATA.sentences,DS=DATA.districts;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
@@ -110,20 +110,18 @@ const cloudTex=(()=>{const c=document.createElement('canvas');c.width=c.height=1
 const clouds=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.3,depthWrite:false,fog:false}));s.scale.set(26+(i%4)*7,14,1);s.userData={x:(i*37%160)-90,z:(i*53%120)-60,y:24+(i%3)*4};scene.add(s);clouds.push(s);}
 
 // ---------- places / models ----------
-const blobTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(0,0,0,.65)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
-const blobMat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
 const OFFS={1:[[0,0]],2:[[-1.5,.5],[1.5,-.5]],3:[[-1.7,.8],[1.7,.8],[0,-1.5]],4:[[-1.7,1.1],[1.7,1.1],[-1.7,-1.2],[1.7,-1.2]]};
-const segs=[];const models=[];
+const segs=[];
 DS.forEach((d,di)=>{const s=SN[5+di],dur=s.t1-s.t0,c=cpos[di],n=d.places.length;
  d.places.forEach((p,pi)=>{const o=OFFS[n][pi];let x=c.x+o[0],z=c.z+o[1];let k=0;while(!inside(x,z,POLY)&&k++<40){x=lerp(x,c.x,.12);z=lerp(z,c.z,.12);}
-  const t0=pi===0?s.t0:s.t0+Math.max(0,p.frac*dur-.3);const mdl=build(p.type,di*7+pi+1);{const sh=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),blobMat);sh.rotation.x=-Math.PI/2;sh.position.set(.12,.03,.1);mdl.add(sh);}
-  mdl.position.set(x,GY,z);mdl.visible=false;scene.add(mdl);
-  const im=new Image();im.src=p.img;const seg={di,pi,t0,t1:0,pos:new THREE.Vector3(x,GY,z),model:mdl,im,te:p.te,h:p.type};segs.push(seg);});});
+  const t0=pi===0?s.t0:s.t0+Math.max(0,p.frac*dur-.3);
+  const pos=new THREE.Vector3(x,GY,z);
+  const im=new Image();im.src=p.img;const seg={di,pi,t0,t1:0,pos,im,te:p.te,h:p.type};segs.push(seg);});});
 segs.forEach((s,i)=>{s.t1=i<segs.length-1?segs[i+1].t0:SN[33].t0;});
-// teasers (intro sentence 2) + pins (sentence 3)
-const teaser=[['valley',[82.8,18.3],'ప్రకృతి'],['fort',[77.9,14.8],'చరిత్ర కట్టడాలు'],['hilltemple',[79.5,13.6],'దేవాలయాలు'],['beach',[80.0,15.2],'సముద్ర తీరాలు']].map(([ty,ll,te],i)=>{const g=build(ty,i+20);const v=P(...ll);g.position.set(v.x,GY,v.z);g.scale.setScalar(3);g.visible=false;scene.add(g);return{g,te,i,pos:v};});
-const pins=cpos.map((v,i)=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.ConeGeometry(.14,.5,10),M(0xff7a1a,{emissive:0xff5a00,emissiveIntensity:.6})).translateY(.3));g.children[0].rotation.x=Math.PI;
- g.add(new THREE.Mesh(new THREE.SphereGeometry(.15,12,8),M(0xffb347,{emissive:0xffa030,emissiveIntensity:.9})).translateY(.62));g.position.set(v.x,GY,v.z);g.visible=false;scene.add(g);return g;});
+// pins (sentence 3): flat glowing markers
+const pins=cpos.map((v,i)=>{const g=new THREE.Group();const ring=new THREE.Mesh(new THREE.RingGeometry(.18,.3,28),new THREE.MeshBasicMaterial({color:0xff9a2e,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);
+ const dot=new THREE.Mesh(new THREE.CircleGeometry(.14,20),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));dot.rotation.x=-Math.PI/2;dot.position.y=.05;g.add(dot);
+ g.position.set(v.x,GY,v.z);g.visible=false;scene.add(g);return g;});
 
 // ---------- camera keys ----------
 const keys=[];
@@ -160,11 +158,7 @@ function updateScene(t){
  if(s.kind==='outro'){act=28;if(si===33)cur=((t-s.t0)/(s.t1-s.t0)*30)|0;}
  if(si===1)cur=Math.floor((t-s.t0)/(s.t1-s.t0)*28);
  topMat.uniforms.uAct.value=act;topMat.uniforms.uCur.value=cur>27?-1:cur;
- // models
- segs.forEach(sg=>{const u=(t-(sg.t0-.15))/.7;const m=sg.model;m.visible=u>0;if(u>0){let sc=backOut(u);if(si>=33&&si<=34){const w=((t-SN[33].t0)*5-sg.di*.35);const p=clamp(w);sc*=1+.18*Math.sin(p*Math.PI)*(p<1?1:0)*(w>0?1:0);}m.scale.setScalar(Math.max(.001,sc));m.userData.anim(t);
-  const act=t>=sg.t0&&t<sg.t1&&s.kind==='district';m.userData.ring.material.opacity=act?.55+.3*Math.sin(t*6):0;m.userData.ring.scale.setScalar(1+.06*Math.sin(t*6));}});
- teaser.forEach(o=>{const a=S(2)+(o.i*.9)*((SN[2].t1-SN[2].t0)/4)/.9,u=(t-a)/.7,out=1-sm((t-S(4)-.2)/.6);o.g.visible=u>0&&out>0;o.g.scale.setScalar(Math.max(.001,backOut(u)*3*out));o.g.userData.anim(t);o.a=a;});
- pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY+.04*Math.sin(t*3+i);p.children[1].material.emissiveIntensity=.7+.3*Math.sin(t*4+i);});
+ pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY;p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
  clouds.forEach(c=>{const u=c.userData;c.position.set(((u.x+t*.8+100)%200)-100,u.y,u.z);});
 }
 
@@ -194,7 +188,6 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
  if(showTags){
  if(si===0){const a=sm((t-.3)/.8);c.globalAlpha=a;c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.font=f(120);c.fillText('ఆంధ్రప్రదేశ్',540,330);c.font=f(70);c.fillStyle='#ffd27a';c.fillText('28 జిల్లాలు',540,450);c.shadowBlur=0;c.globalAlpha=1;barVal=num(0,28,(t-.5)/(s.t1-.5));}
  if(si>=1&&si<=3)barVal=si===3?num(0,28,(t-s.t0)/(s.t1-s.t0)):0;
- if(si===2){teaser.forEach(o=>{if(!o.g.visible||t<o.a)return;const v=proj(o.pos.clone().add(new THREE.Vector3(0,2.2,0)));const al=sm((t-o.a)/.3)*(1-sm((t-S(4))/.4));pill(c,clamp(v.x,260,820),clamp(v.y-40,300,1000),o.te,40,'#ff9a2e',al);});}
  if(si===4)barVal=28;
  if(s.kind==='district'){barVal=s.di+1;const al=sm((t-s.t0)/.4)*(1-sm((t-s.t1)/.35+0));
   c.globalAlpha=1;pill(c,540,170,DS[s.di].pill+' జిల్లా',54,'#3ddc84',clamp(sm((t-s.t0+.1)/.4)));

@@ -17,7 +17,7 @@ Result: `output/andhra_pradesh.mp4`. Or use the in-page "Record video" button (r
 
 ## Layout
 - `src/scenes/main.js` – entry: map, sea, camera path, overlay, player (still one file; sections can be split into the folders below)
-- `src/objects/models.js` – procedural place models (temple, fort, beach, cave, ...)
+- (3D place models were removed: places are now shown only through your photo cards)
 - `src/animations|cameras|lighting|materials` – reserved for splitting main.js (empty for now)
 - `assets/textures/places/` – your 65 district photos; `assets/audio/narration_te.txt` – narration (verbatim); put `voice.mp3` here
 - `scripts/` – `build_data.py` (timing + data), `export.js` (bundle to one HTML), `render.js` (mp4)
