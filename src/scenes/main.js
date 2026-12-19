@@ -44,7 +44,7 @@ float f=smoothstep(190.,560.,length(vW-cameraPosition));c=mix(c,vec3(.94,.81,.64
 const seaG=new THREE.ShapeGeometry(toShape(SEA));seaG.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaG,seaMat);sea.position.y=.56;scene.add(sea);
 
 // district id texture (weighted voronoi) + terrain colour texture
-const TX=512,TZ=512,sx=bb.x1-bb.x0,sz=bb.z1-bb.z0;
+const TX=1024,TZ=1024,sx=bb.x1-bb.x0,sz=bb.z1-bb.z0;
 const wts=[1.35,1,1.2,1,.9,1,.9,1,1,1,1,1,1.1,1,1,1,1.1,1.1,1.15,1.2,1,1,1,1,.9,.9,1,1.1];
 const cpos=DS.map(d=>P(d.lon,d.lat));
 const idData=new Uint8Array(TX*TZ*4);
@@ -54,13 +54,19 @@ const fbm=(x,y)=>vn(x,y)*.5+vn(x*2,y*2)*.25+vn(x*4,y*4)*.125;
 const ghats=[[84.2,19.0],[83,18.3],[82.2,17.9],[81.6,17.5],[80.6,16.5]].map(a=>P(...a));
 const nalla=[[79.9,16.1],[79.2,15.6],[78.9,15.0],[78.8,14.3],[78.7,13.6],[79.3,13.2]].map(a=>P(...a));
 const dline=(p,pl)=>{let m=1e9;for(let i=0;i<pl.length-1;i++){const a=pl[i],b=pl[i+1],abx=b.x-a.x,abz=b.z-a.z,t=clamp(((p.x-a.x)*abx+(p.z-a.z)*abz)/(abx*abx+abz*abz));m=Math.min(m,Math.hypot(p.x-a.x-abx*t,p.z-a.z-abz*t));}return m;};
+const coastPts=COAST.map(a=>P(...a));
+const hf=(x,z)=>fbm(x*.35,z*.35)*.6+(1-clamp(Math.min(dline({x,z},ghats),dline({x,z},nalla))/5))*1.4;
 const tc=document.createElement('canvas');tc.width=TX;tc.height=TZ;const tg=tc.getContext('2d'),img=tg.createImageData(TX,TZ);
 for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){const x=bb.x0+(i+.5)/TX*sx,z=bb.z0+(j+.5)/TZ*sz;let best=0,bd=1e9;for(let k=0;k<28;k++){const d=Math.hypot(x-cpos[k].x,z-cpos[k].z)/wts[k];if(d<bd){bd=d;best=k;}}
  const o=(j*TX+i)*4;idData[o]=best;idData[o+3]=255;
  const lon=(x/9.6)+81,lat=16.2-z/10,n=fbm(x*.35,z*.35);
  const dry=clamp((79.6-lon)/1.6)*clamp((17-lat)/1.4);const gh=1-clamp(Math.min(dline({x,z},ghats),dline({x,z},nalla))/4);const delta=clamp(1-Math.hypot(lon-81.2,lat-16.5)/1.6);
  let r=.30,g=.55,b=.2;r=lerp(r,.74,dry);g=lerp(g,.64,dry);b=lerp(b,.38,dry);r=lerp(r,.16,gh*.8);g=lerp(g,.36,gh*.8);b=lerp(b,.17,gh*.8);g+=delta*.12;r-=delta*.05;
- const k=.78+n*.5;img.data[o]=clamp(r*k)*255;img.data[o+1]=clamp(g*k)*255;img.data[o+2]=clamp(b*k)*255;img.data[o+3]=255;}
+ // realism: coastal sand, rocky high ground, baked hillshade (sun from north-west)
+ const sand=clamp(1-dline({x,z},coastPts)/.8)*clamp((lon-80)*2+1);r=lerp(r,.86,sand*.85);g=lerp(g,.78,sand*.85);b=lerp(b,.55,sand*.85);
+ const hi=clamp((hf(x,z)-.9)/.8);r=lerp(r,.46,hi*.5);g=lerp(g,.42,hi*.5);b=lerp(b,.34,hi*.5);
+ const e=.35,hs=clamp(1+(hf(x-e,z-e)-hf(x+e,z+e))*2.2,.55,1.45);
+ const k=(.78+n*.5)*hs;img.data[o]=clamp(r*k)*255;img.data[o+1]=clamp(g*k)*255;img.data[o+2]=clamp(b*k)*255;img.data[o+3]=255;}
 tg.putImageData(img,0,0);
 const baseTex=new THREE.CanvasTexture(tc);baseTex.colorSpace=THREE.SRGBColorSpace;baseTex.flipY=false;baseTex.anisotropy=8;
 const idTex=new THREE.DataTexture(idData,TX,TZ,THREE.RGBAFormat);idTex.magFilter=idTex.minFilter=THREE.NearestFilter;idTex.needsUpdate=true;
@@ -68,7 +74,7 @@ const topMat=new THREE.ShaderMaterial({uniforms:{tBase:{value:baseTex},tId:{valu
 vertexShader:`varying vec2 vUv;uniform vec4 uBox;void main(){vec4 w=modelMatrix*vec4(position,1.);vUv=(w.xz-uBox.xy)/uBox.zw;gl_Position=projectionMatrix*viewMatrix*w;}`,
 fragmentShader:`uniform sampler2D tBase,tId;uniform float uAct,uCur,uTime;varying vec2 vUv;
 float idAt(vec2 u){return floor(texture2D(tId,u).r*255.+.5);}
-void main(){vec3 c=texture2D(tBase,vUv).rgb;float id=idAt(vUv);vec2 px=vec2(1.2/512.);
+void main(){vec3 c=texture2D(tBase,vUv).rgb;float id=idAt(vUv);vec2 px=vec2(1.2/1024.);
 float a=idAt(vUv+vec2(px.x,0.)),b=idAt(vUv-vec2(px.x,0.)),d=idAt(vUv+vec2(0.,px.y)),e=idAt(vUv-vec2(0.,px.y));
 float bd=step(.5,abs(a-id)+abs(b-id)+abs(d-id)+abs(e-id));
 float vis=step(id+.5,uAct);float act=1.-step(.5,abs(id-uCur));
@@ -102,11 +108,14 @@ const cloudTex=(()=>{const c=document.createElement('canvas');c.width=c.height=1
 const clouds=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.3,depthWrite:false,fog:false}));s.scale.set(26+(i%4)*7,14,1);s.userData={x:(i*37%160)-90,z:(i*53%120)-60,y:24+(i%3)*4};scene.add(s);clouds.push(s);}
 
 // ---------- places / models ----------
+const blobTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(0,0,0,.65)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+const blobMat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
 const OFFS={1:[[0,0]],2:[[-1.5,.5],[1.5,-.5]],3:[[-1.7,.8],[1.7,.8],[0,-1.5]],4:[[-1.7,1.1],[1.7,1.1],[-1.7,-1.2],[1.7,-1.2]]};
 const segs=[];const models=[];
 DS.forEach((d,di)=>{const s=SN[5+di],dur=s.t1-s.t0,c=cpos[di],n=d.places.length;
  d.places.forEach((p,pi)=>{const o=OFFS[n][pi];let x=c.x+o[0],z=c.z+o[1];let k=0;while(!inside(x,z,POLY)&&k++<40){x=lerp(x,c.x,.12);z=lerp(z,c.z,.12);}
-  const t0=pi===0?s.t0:s.t0+Math.max(0,p.frac*dur-.3);const mdl=build(p.type,di*7+pi+1);mdl.position.set(x,GY,z);mdl.visible=false;scene.add(mdl);
+  const t0=pi===0?s.t0:s.t0+Math.max(0,p.frac*dur-.3);const mdl=build(p.type,di*7+pi+1);{const sh=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),blobMat);sh.rotation.x=-Math.PI/2;sh.position.set(.12,.03,.1);mdl.add(sh);}
+  mdl.position.set(x,GY,z);mdl.visible=false;scene.add(mdl);
   const im=new Image();im.src=p.img;const seg={di,pi,t0,t1:0,pos:new THREE.Vector3(x,GY,z),model:mdl,im,te:p.te,h:p.type};segs.push(seg);});});
 segs.forEach((s,i)=>{s.t1=i<segs.length-1?segs[i+1].t0:SN[33].t0;});
 // teasers (intro sentence 2) + pins (sentence 3)
