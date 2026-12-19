@@ -48,12 +48,13 @@ assert len(os_)==6,os_
 for i,s in enumerate(os_): sents.append((s,EN_O[i],'outro',-1))
 def words(s): return len([w for w in s.split() if re.search(r'\w',w)])
 # timing
-LEN=134.4; END=LEN-0.8
+NARR=134.4; INTRO=4.0   # INTRO = silent opening on the full-India map; the voice-over starts at INTRO
+LEN=NARR+INTRO; END=NARR-0.8
 t=0.6; raw=[]
 for te,en,k,d in sents:
     dur=words(te)/1.4; raw.append((t,t+dur)); t+=dur+0.35
 last=raw[-1][1]; f=END/last
-T=[(round(a*f,2),round(b*f,2)) for a,b in raw]
+T=[(round(a*f+INTRO,2),round(b*f+INTRO,2)) for a,b in raw]
 out_s=[]
 for (te,en,k,d),(a,b) in zip(sents,T): out_s.append(dict(t0=a,t1=b,te=te,en=en,kind=k,di=d))
 def img(folder,fn):
@@ -70,7 +71,7 @@ for i,(nm,pill,lat,lon,folder,pl) in enumerate(D):
     dists.append(dict(name=nm,pill=pill,lat=lat,lon=lon,places=places))
 def b64(p): return base64.b64encode(open(p,'rb').read()).decode()
 fp='assets/fonts/noto-sans-telugu-'
-data=dict(length=LEN,sentences=out_s,districts=dists,fontTe=b64(fp+'telugu-600-normal.woff2'),fontLa=b64(fp+'latin-600-normal.woff2'))
+data=dict(length=LEN,intro=INTRO,sentences=out_s,districts=dists,fontTe=b64(fp+'telugu-600-normal.woff2'),fontLa=b64(fp+'latin-600-normal.woff2'))
 open('src/data.js','w').write('export default '+json.dumps(data,ensure_ascii=False))
 print(len(json.dumps(data))/1e6,'MB', 'end',T[-1], 'sentences',len(out_s))
 # deliverables

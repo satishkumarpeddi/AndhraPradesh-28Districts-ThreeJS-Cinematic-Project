@@ -5,7 +5,7 @@ import MAP from '../mapdata.js';
 import INDIA from '../indiadata.js';
 const M=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.65,metalness:0,...o});
 
-const FPS=30,LEN=DATA.length,SN=DATA.sentences,DS=DATA.districts;
+const IN=DATA.intro||0,FPS=30,LEN=DATA.length,SN=DATA.sentences,DS=DATA.districts;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const sm=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -136,8 +136,10 @@ const keys=[];
 const K=(ta,look,d,h,a,drift,vo=0,di=-1,tr=1.3)=>keys.push({ta,look,d,h,a,dr:drift,vo,di,tr});
 const S=i=>SN[i].t0;
 const INDIA_LOOK=P(80.4,22.3);
-K(0,INDIA_LOOK,90,780,0,0);                       // whole of India
-K(S(1)+.2,CEN.clone(),24,122,-.78,.02,0,-1,2.4);  // long zoom into Andhra Pradesh
+const ZS=IN+.3,ZE=S(1)+.2;                        // zoom window
+K(0,INDIA_LOOK,90,780,0,.012);                    // whole of India
+K(Math.max(.5,ZS-.2),INDIA_LOOK,90,650,.05,.012,0,-1,Math.max(.4,ZS-.2));  // slow push-in while the intro plays
+K(ZE,CEN.clone(),24,122,-.78,.02,0,-1,ZE-ZS);     // zoom into Andhra Pradesh
 K(S(2)+.2,CEN.clone(),38,116,-.55,-.03);
 K(S(3)+.2,CEN.clone(),30,124,-1.0,.03);
 K(S(4)+.2,CEN.clone(),26,108,-.78,.02);
@@ -158,7 +160,7 @@ function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-
 // ---------- state at time t ----------
 function sentenceAt(t){let r=0;for(let i=0;i<SN.length;i++)if(t>=SN[i].t0-.05)r=i;return r;}
 function updateScene(t){
- const ind=1-sm((t-.5)/2.3),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
+ const ind=1-sm((t-ZS)/(ZE-ZS)),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
  const si=sentenceAt(t),s=SN[si];
  // map colouring
@@ -196,8 +198,8 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
  const num=(a,b,u)=>Math.round(lerp(a,b,sm(u)));
  let barVal=0,barMax=28,label='జిల్లాలు';
  if(showTags){
- if(si===0){const a=sm((t-.3)/.8);c.globalAlpha=a;c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.font=f(120);c.fillText('ఆంధ్రప్రదేశ్',540,330);c.font=f(70);c.fillStyle='#ffd27a';c.fillText('28 జిల్లాలు',540,450);c.shadowBlur=0;c.globalAlpha=1;barVal=num(0,28,(t-.5)/(s.t1-.5));}
- if(t<3.4)pill(c,540,640,'భారతదేశం',64,'#ff9a2e',1-sm((t-1.7)/1.2));
+ if(si===0){const a=sm((t-s.t0)/.8);c.globalAlpha=a;c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.font=f(120);c.fillText('ఆంధ్రప్రదేశ్',540,330);c.font=f(70);c.fillStyle='#ffd27a';c.fillText('28 జిల్లాలు',540,450);c.shadowBlur=0;c.globalAlpha=1;barVal=num(0,28,(t-s.t0)/(s.t1-s.t0));}
+ if(t<IN+1.6)pill(c,540,640,'భారతదేశం',64,'#ff9a2e',sm((t-.4)/.8)*(1-sm((t-(IN+.2))/1.0)));
  if(si>=1&&si<=3)barVal=si===3?num(0,28,(t-s.t0)/(s.t1-s.t0)):0;
  if(si===4)barVal=28;
  if(s.kind==='district'){barVal=s.di+1;const al=sm((t-s.t0)/.4)*(1-sm((t-s.t1)/.35+0));
@@ -234,29 +236,31 @@ async function init(){
  for(const x of ff){await x.load();document.fonts.add(x);}await document.fonts.load('600 40px NST');await document.fonts.load('600 40px NSTL');
  await Promise.all(IM.map(i=>i.decode().catch(()=>{})));
  document.getElementById('stage').appendChild(out);buildUI();renderAt(0);window.__ready=true;}
-window.__render=renderAt;window.__setSize=setSize;window.__setTags=v=>showTags=v;
+window.__len=LEN;window.__intro=IN;window.__render=renderAt;window.__setSize=setSize;window.__setTags=v=>showTags=v;
 let T=0,playing=false,speed=1,last=0,audio=null,audioSrc=null,audioCtx=null,audioDst=null;
-const seek=v=>{T=clamp(v,0,LEN);if(audio)audio.currentTime=T;};
+const syncAudio=()=>{if(!audio)return;if(T<IN){audio.pause();audio.currentTime=0;}else{audio.currentTime=Math.min(T-IN,audio.duration||1e9);}};
+const seek=v=>{T=clamp(v,0,LEN);syncAudio();if(playing&&audio&&T>=IN)audio.play().catch(()=>{});};
 function buildUI(){
  const $=id=>document.getElementById(id);const sc=$('scrub'),tl=$('time'),pl=$('play'),panel=$('script');
  SN.forEach((s,i)=>{const d=document.createElement('p');d.textContent=s.te;d.id='s'+i;panel.appendChild(d);});
- pl.onclick=()=>{playing=!playing;if(playing&&T>=LEN)seek(0);pl.textContent=playing?'⏸':'▶';last=performance.now();if(audio){if(playing)audio.play().catch(()=>{});else audio.pause();}};
+ pl.onclick=()=>{playing=!playing;if(playing&&T>=LEN)seek(0);pl.textContent=playing?'⏸':'▶';last=performance.now();if(audio){if(playing){syncAudio();if(T>=IN)audio.play().catch(()=>{});}else audio.pause();}};
  sc.max=LEN;sc.step=1/FPS;sc.oninput=()=>seek(+sc.value);
  $('speed').onchange=e=>{speed=+e.target.value;if(audio)audio.playbackRate=speed;};
  $('quality').onchange=e=>{const v=e.target.value;({'720':()=>setSize(720,1280),'1080':()=>setSize(1080,1920),'2160':()=>setSize(2160,3840)})[v]();};
  $('tags').onchange=e=>showTags=e.target.checked;
  $('fs').onclick=()=>$('stage').requestFullscreen&&$('stage').requestFullscreen();
  $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SN.map(s=>s.te).join('\n\n')],{type:'text/plain'}));a.download='voiceover_script_te.txt';a.click();};
- $('aud').onchange=e=>{const f=e.target.files[0];if(f){if(audio)audio.pause();audio=new Audio(URL.createObjectURL(f));audioSrc=null;audio.currentTime=T;}};
+ $('aud').onchange=e=>{const f=e.target.files[0];if(f){if(audio)audio.pause();audio=new Audio(URL.createObjectURL(f));audioSrc=null;syncAudio();}};
  $('rec').onclick=async()=>{const st=out.captureStream(FPS);if(audio){if(!audioSrc){audioCtx=audioCtx||new AudioContext();audioSrc=audioCtx.createMediaElementSource(audio);audioDst=audioCtx.createMediaStreamDestination();audioSrc.connect(audioDst);audioSrc.connect(audioCtx.destination);}if(audioCtx.state==='suspended')await audioCtx.resume();audioDst.stream.getAudioTracks().forEach(t=>st.addTrack(t));}
   const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));const mr=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:40e6}:{videoBitsPerSecond:40e6});const ch=[];mr.ondataavailable=e=>ch.push(e.data);
   mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='andhra_pradesh.webm';a.click();playing=false;pl.textContent='▶';};
-  seek(0);if(audio)audio.play().catch(()=>{});mr.start();playing=true;speed=1;last=performance.now();const chk=setInterval(()=>{if(T>=LEN-.05){clearInterval(chk);mr.stop();if(audio)audio.pause();}},200);};
+  seek(0);mr.start();playing=true;speed=1;last=performance.now();const chk=setInterval(()=>{if(T>=LEN-.05){clearInterval(chk);mr.stop();if(audio)audio.pause();}},200);};
  $('png').onclick=async()=>{if(!window.showDirectoryPicker){alert('Use Chrome or Edge');return;}const dir=await showDirectoryPicker();const n=Math.round(LEN*FPS);const st=$('status');
   for(let i=0;i<n;i++){renderAt(i/FPS);const b=await new Promise(r=>out.toBlob(r,'image/png'));const fh=await dir.getFileHandle('frame_'+String(i+1).padStart(4,'0')+'.png',{create:true});const w=await fh.createWritable();await w.write(b);await w.close();st.textContent='frame '+(i+1)+'/'+n;}
   st.textContent='Done. Run: ffmpeg -framerate 30 -i frame_%04d.png -i voice.mp3 -c:v libx264 -crf 14 -pix_fmt yuv420p -c:a aac -shortest out.mp4';};
  window.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('select,input[type=file],input[type=text]'))return;if(e.code==='Space'){e.preventDefault();pl.click();}if(e.code==='ArrowRight')seek(T+2);if(e.code==='ArrowLeft')seek(T-2);});
- let lastS=-1;function loop(now){requestAnimationFrame(loop);if(playing){T+=(now-last)/1000*speed;last=now;if(audio&&speed===1&&!audio.paused)T=audio.currentTime;if(T>=LEN){T=LEN;playing=false;pl.textContent='▶';}}
+ let lastS=-1;function loop(now){requestAnimationFrame(loop);if(playing){T+=(now-last)/1000*speed;last=now;if(audio&&playing&&audio.paused&&!audio.ended&&T>=IN&&T<LEN){audio.currentTime=Math.min(T-IN,audio.duration||1e9);audio.play().catch(()=>{});}
+  if(audio&&speed===1&&!audio.paused)T=audio.currentTime+IN;if(T>=LEN){T=LEN;playing=false;pl.textContent='▶';}}
   renderAt(T);sc.value=T;tl.textContent=T.toFixed(1)+' / '+LEN+' s';const si=sentenceAt(T);if(si!==lastS){lastS=si;document.querySelectorAll('#script p').forEach(p=>p.classList.remove('on'));const e=$('s'+si);e.classList.add('on');e.scrollIntoView({block:'center'});}}
  requestAnimationFrame(loop);}
 init();
