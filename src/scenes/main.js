@@ -49,7 +49,7 @@ const seaG=new THREE.PlaneGeometry(3000,3000);seaG.rotateX(-Math.PI/2);const sea
 const LIFT=2.6;   // Andhra Pradesh stands this much above the rest of India
 const IND=(()=>{const g=new THREE.Group();scene.add(g);
  const top=new THREE.MeshBasicMaterial({color:0xd8cba0,fog:false,toneMapped:false}),side=new THREE.MeshBasicMaterial({color:0x8a7f5c,fog:false,toneMapped:false});
- INDIA.union.forEach(r=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth:.5,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[top,side]));});
+ INDIA.union.forEach(r=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth:.62,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[top,side]));});
  return g;})();
 
 // district id texture (weighted voronoi) + terrain colour texture
@@ -108,7 +108,7 @@ const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4
 const GY=.72+LIFT;
 const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66+LIFT,v.z);});
 const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));scene.add(apRim);
-const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.set(1.4,.615,1.4);scene.add(apShadow);
+const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.set(1.4,.64,1.4);scene.add(apShadow);
 // ghats hills (instanced), rivers
 {const geo=new THREE.ConeGeometry(.55,1,6),im=new THREE.InstancedMesh(geo,M(0xffffff,{roughness:.95,flatShading:true}),700);let n=0;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();
  const R=(s=>()=>{s=(s*16807)%2147483647;return s/2147483647;})(7);
@@ -195,6 +195,14 @@ function card(c,sg,t,alpha,slide,seed){c.save();const x=90,w=900,h=540,y=1120+(1
  c.save();rr(c,x,y,w,h,28);c.clip();cover(c,sg.im,x,y,w,h,1+.07*clamp((t-sg.t0)/Math.max(.5,sg.t1-sg.t0)));c.restore();c.restore();}
 const NOISE=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),d=g.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255;}g.putImageData(d,0,0);return c;})();
 const IM=segs.map(s=>s.im);
+// India inset (stays on screen while Andhra Pradesh is explained)
+const IPX=8,iPath=(rings)=>{const p=new Path2D();rings.forEach(r=>{r.forEach(([lo,la],i)=>{const x=(lo-68)*IPX,y=(37.2-la)*IPX;i?p.lineTo(x,y):p.moveTo(x,y);});p.closePath();});return p;};
+const indiaPath=iPath(INDIA.union),apPath=iPath(INDIA.states.find(x=>x.ap).rings);
+function inset(c,t,s){const al=sm((t-(ZE-.3))/.6)*(1-sm((t-(LEN-1.2))/.6));if(al<=.01)return;
+ c.save();c.globalAlpha=al;c.translate(46,250);rr(c,-16,-16,268,292,26);c.fillStyle='rgba(12,16,24,.78)';c.fill();c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=2;c.stroke();
+ c.fillStyle='#d8cba0';c.fill(indiaPath);c.fillStyle='#ffb938';c.fill(apPath);c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke(apPath);
+ if(s.kind==='district'){const [lo,la]=MAP.cen[s.di],x=(lo-68)*IPX,y=(37.2-la)*IPX,r=7+3*Math.sin(t*6);c.beginPath();c.arc(x,y,r,0,6.283);c.fillStyle='#ff3b30';c.fill();c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();}
+ c.textAlign='center';c.textBaseline='middle';c.font=f(26);c.fillStyle='#fff';c.fillText('భారతదేశం',118,262);c.restore();}
 let showTags=true;
 const proj=(v)=>{const p=v.clone().project(cam);return{x:(p.x*.5+.5)*1080,y:(-p.y*.5+.5)*1920};};
 function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.height/1920,0,0);
@@ -224,6 +232,7 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
    if(o===4)pill(c,540,1470,'లైక్ చేయండి',56,'#ff3b5c',sm((t-s.t0)/.5));}
   if(o===5){const a=sm((t-s.t0)/.5);pill(c,540,1010,'మీ జిల్లా పేరు కామెంట్ చేయండి',48,'#3ddc84',a);
    c.fillStyle='rgba(10,14,22,.8)';rr(c,40,1090,1000,630,36);c.fill();c.textAlign='center';DS.forEach((d,i)=>{const col=i%3,row=(i/3)|0,x=200+col*340,y=1150+row*58;c.globalAlpha=sm((t-s.t0-.2-i*.04)/.3)*(.75+.25*Math.sin(t*3+i));c.font=f(30);c.fillStyle=i%2?'#ffd27a':'#fff';c.fillText(d.name,x,y,320);});c.globalAlpha=1;}}
+ inset(c,t,s);
  // value bar
  const x=60,y=1740,w=960,h=100;c.globalAlpha=1;rr(c,x,y,w,h,30);c.fillStyle='rgba(12,16,24,.85)';c.fill();c.textAlign='left';c.font=f(38);c.fillStyle='#fff';c.fillText(label,x+36,y+34);
  c.textAlign='right';c.font=f(44);c.fillStyle='#ffd27a';c.fillText(barVal+' / 28',x+w-36,y+34);

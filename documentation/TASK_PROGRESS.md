@@ -21,3 +21,4 @@
 - v1.5 4 s India opening (INTRO) before narration: slow push-in, then 2.9 s zoom to AP; all timings +4 s (video 138.4 s); voice-over auto-delayed in page player and render.js (not yet visually verified)
 - v1.6 India drawn opaque/vivid (unlit, no fog); AP rises with gold rim + shadow before the zoom and settles back; current district: others dimmed, thick pulsing gold outline (not yet visually verified)
 - v1.7 India is one solid single-colour landmass; Andhra Pradesh is a permanent raised plateau (LIFT=2.6) with gold rim and shadow, all AP content sits on top (not yet visually verified)
+- v1.8 FIX: India slab was below the sea plane (invisible) -> now above it; India inset map (AP highlighted + current district dot) shown during the whole AP section (not yet visually verified)
