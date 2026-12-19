@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import DATA from '../data.js';
+import MAP from '../mapdata.js';
 import {build,palm,tree,mats,M} from '../objects/models.js';
 
 const FPS=30,LEN=DATA.length,SN=DATA.sentences,DS=DATA.districts;
@@ -11,8 +12,9 @@ const backOut=x=>{x=clamp(x);const c=1.70158;return 1+(c+1)*Math.pow(x-1,3)+c*Ma
 
 // ---------- geography ----------
 const P=(lon,lat)=>new THREE.Vector3((lon-81)*9.6,0,(16.2-lat)*10);
-const COAST=[[84.78,19.13],[84.45,18.78],[84.10,18.35],[83.60,18.00],[83.30,17.72],[82.95,17.45],[82.55,17.10],[82.30,16.95],[82.30,16.62],[81.95,16.42],[81.60,16.30],[81.2,16.1],[80.9,15.85],[80.62,15.9],[80.45,15.75],[80.25,15.4],[80.1,15.0],[80.1,14.55],[80.15,14.1],[80.2,13.7],[80.25,13.45]];
-const BORDER=[[80.1,13.4],[79.75,13.15],[79.4,12.95],[79.0,12.7],[78.55,12.62],[78.2,12.85],[78.0,13.25],[77.6,13.8],[77.1,14.1],[76.85,14.55],[77.0,14.9],[77.25,15.2],[77.4,15.7],[77.85,15.95],[78.1,15.95],[78.5,16.05],[78.9,16.1],[79.3,16.4],[79.55,16.6],[79.75,16.75],[80.05,16.85],[80.3,17.0],[80.55,17.15],[80.85,17.2],[81.05,17.6],[81.35,17.95],[81.75,18.15],[82.1,18.35],[82.4,18.45],[82.7,18.85],[83.15,19.05],[83.7,19.1],[84.1,19.05],[84.45,19.2]];
+// real outline + district raster generated from satdixit/india-shapefiles by scripts/build_map.py
+const COAST=MAP.coast;
+const BORDER=MAP.border;
 const POLY=[...COAST,...BORDER];
 const SEA=[...COAST,[80.3,13.0],[79.9,11],[79.9,8],[90,8],[90,22],[86.8,20.5],[85.5,19.65]];
 const toShape=a=>{const s=new THREE.Shape();a.forEach(([lo,la],i)=>{const v=P(lo,la);i?s.lineTo(v.x,-v.z):s.moveTo(v.x,-v.z);});return s;};
@@ -44,20 +46,20 @@ float f=smoothstep(190.,560.,length(vW-cameraPosition));c=mix(c,vec3(.94,.81,.64
 const seaG=new THREE.ShapeGeometry(toShape(SEA));seaG.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaG,seaMat);sea.position.y=.56;scene.add(sea);
 
 // district id texture (weighted voronoi) + terrain colour texture
-const TX=1024,TZ=1024,sx=bb.x1-bb.x0,sz=bb.z1-bb.z0;
-const wts=[1.35,1,1.2,1,.9,1,.9,1,1,1,1,1,1.1,1,1,1,1.1,1.1,1.15,1.2,1,1,1,1,.9,.9,1,1.1];
-const cpos=DS.map(d=>P(d.lon,d.lat));
+const TX=MAP.tx,TZ=MAP.tx,sx=bb.x1-bb.x0,sz=bb.z1-bb.z0;
+const cpos=DS.map((d,i)=>P(MAP.cen[i][0],MAP.cen[i][1]));
 const idData=new Uint8Array(TX*TZ*4);
+const idIdx=new Uint8Array(TX*TZ);{const r=atob(MAP.rle);let q=0;for(let i=0;i<r.length;i+=3){const v=r.charCodeAt(i),n=r.charCodeAt(i+1)|(r.charCodeAt(i+2)<<8);idIdx.fill(v,q,q+n);q+=n;}}
 const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
 const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return lerp(lerp(hash(ix,iy),hash(ix+1,iy),u),lerp(hash(ix,iy+1),hash(ix+1,iy+1),u),v);};
 const fbm=(x,y)=>vn(x,y)*.5+vn(x*2,y*2)*.25+vn(x*4,y*4)*.125;
 const ghats=[[84.2,19.0],[83,18.3],[82.2,17.9],[81.6,17.5],[80.6,16.5]].map(a=>P(...a));
 const nalla=[[79.9,16.1],[79.2,15.6],[78.9,15.0],[78.8,14.3],[78.7,13.6],[79.3,13.2]].map(a=>P(...a));
 const dline=(p,pl)=>{let m=1e9;for(let i=0;i<pl.length-1;i++){const a=pl[i],b=pl[i+1],abx=b.x-a.x,abz=b.z-a.z,t=clamp(((p.x-a.x)*abx+(p.z-a.z)*abz)/(abx*abx+abz*abz));m=Math.min(m,Math.hypot(p.x-a.x-abx*t,p.z-a.z-abz*t));}return m;};
-const coastPts=COAST.map(a=>P(...a));
+const coastPts=COAST.filter((_,i)=>i%3===0||i===COAST.length-1).map(a=>P(...a));
 const hf=(x,z)=>fbm(x*.35,z*.35)*.6+(1-clamp(Math.min(dline({x,z},ghats),dline({x,z},nalla))/5))*1.4;
 const tc=document.createElement('canvas');tc.width=TX;tc.height=TZ;const tg=tc.getContext('2d'),img=tg.createImageData(TX,TZ);
-for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){const x=bb.x0+(i+.5)/TX*sx,z=bb.z0+(j+.5)/TZ*sz;let best=0,bd=1e9;for(let k=0;k<28;k++){const d=Math.hypot(x-cpos[k].x,z-cpos[k].z)/wts[k];if(d<bd){bd=d;best=k;}}
+for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){const x=bb.x0+(i+.5)/TX*sx,z=bb.z0+(j+.5)/TZ*sz;const best=idIdx[j*TX+i];
  const o=(j*TX+i)*4;idData[o]=best;idData[o+3]=255;
  const lon=(x/9.6)+81,lat=16.2-z/10,n=fbm(x*.35,z*.35);
  const dry=clamp((79.6-lon)/1.6)*clamp((17-lat)/1.4);const gh=1-clamp(Math.min(dline({x,z},ghats),dline({x,z},nalla))/4);const delta=clamp(1-Math.hypot(lon-81.2,lat-16.5)/1.6);

@@ -15,3 +15,4 @@
 - v1.0 first complete version
 - v1.0.1 code review fixes: arrow-key/scrub seeking now syncs the voice-over audio; Record no longer throws on a 2nd run (MediaElementSource reused) and falls back to vp8/webm if vp9 is unsupported; play() rejections handled; replay-from-end restarts at 0; keyboard shortcuts ignored while a dropdown/file input is focused; speed selector drives audio playbackRate; removed dead code in overlay(); render.js reports a clear error if ffmpeg is missing
 - v1.1 realism pass: 1024px terrain texture, baked hillshade relief, rocky high ground, coastal sand strip, soft contact shadows under landmark models (not yet visually verified on a GPU)
+- v1.2 real district boundaries (satdixit/india-shapefiles, 26 districts) via scripts/build_map.py -> src/mapdata.js; Markapuram & Polavaram carved from parents (approximate); district centres/pins now computed from real polygons; outline/coast from real data

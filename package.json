@@ -6,6 +6,7 @@
   "description": "3D Telugu documentary (Three.js, 9:16, 134.4 s) covering famous places of all 28 districts of Andhra Pradesh",
   "scripts": {
     "data": "python3 scripts/build_data.py",
+    "map": "python3 scripts/build_map.py path/to/ANDHRA_PRADESH_NEW_DISTRICTS.geojson",
     "build": "npm run data && node scripts/export.js",
     "render": "node scripts/render.js --quality 1080",
     "render:4k": "node scripts/render.js --quality 2160"
