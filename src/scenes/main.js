@@ -146,13 +146,12 @@ const INDIA_LOOK=P(80.4,22.3);
 const ZS=IN+.3,ZE=S(1)+.2;                        // zoom window
 K(0,INDIA_LOOK,90,780,0,.012);                    // whole of India
 K(Math.max(.5,ZS-.2),INDIA_LOOK.clone().lerp(CEN,.4),90,600,.05,.012,0,-1,Math.max(.4,ZS-.2));  // slow push-in while the intro plays
-K(ZE,CEN.clone(),24,122,-.78,.02,0,-1,ZE-ZS);     // zoom into Andhra Pradesh
-K(S(2)+.2,CEN.clone(),38,116,-.55,-.03);
-K(S(3)+.2,CEN.clone(),30,124,-1.0,.03);
-K(S(4)+.2,CEN.clone(),26,108,-.78,.02);
-DS.forEach((d,i)=>K(S(5+i)+.55,cpos[i].clone(),17,14.5,.35+(i%3)*.12-.1,.06*(i%2?1:-1),.13,i));
-K(S(33),CEN.clone(),30,120,-.78,.03);K(S(34),CEN.clone(),36,116,-.5,.03);K(S(35),CEN.clone(),26,124,-1.0,.03);
-K(S(36),CEN.clone(),15,130,-.78,.01);K(S(37),CEN.clone(),15,130,-.78,.01);K(S(38),CEN.clone(),15,132,-.78,.01);
+// straight (top-down, north-up, no orbit) camera for everything about Andhra Pradesh
+K(ZE,CEN.clone(),2,122,0,0,0,-1,ZE-ZS);            // zoom into Andhra Pradesh
+K(S(2)+.2,CEN.clone(),2,118,0,0);K(S(3)+.2,CEN.clone(),2,122,0,0);K(S(4)+.2,CEN.clone(),2,118,0,0);
+DS.forEach((d,i)=>K(S(5+i)+.55,cpos[i].clone(),1.5,22,0,0,.13,i));
+K(S(33),CEN.clone(),2,124,0,0);K(S(34),CEN.clone(),2,122,0,0);K(S(35),CEN.clone(),2,124,0,0);
+K(S(36),CEN.clone(),2,130,0,0);K(S(37),CEN.clone(),2,130,0,0);K(S(38),CEN.clone(),2,132,0,0);
 function keyLook(k,t){if(k.di<0)return k.look;const p=segs.filter(s=>s.di===k.di);let cur=p[0],prev=null;for(let i=0;i<p.length;i++){if(t>=p[i].t0)cur=p[i],prev=p[i-1]||null;}
  const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5+LIFT,0));}
 const keyPos=(k,t)=>{const l=keyLook(k,t),an=k.a+k.dr*(t-k.ta);return{look:l,pos:l.clone().add(new THREE.Vector3(Math.sin(an)*k.d,k.h,Math.cos(an)*k.d))};};
