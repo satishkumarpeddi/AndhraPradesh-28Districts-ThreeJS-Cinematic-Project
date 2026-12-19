@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import DATA from '../data.js';
 import MAP from '../mapdata.js';
+import INDIA from '../indiadata.js';
 const M=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.65,metalness:0,...o});
 
 const FPS=30,LEN=DATA.length,SN=DATA.sentences,DS=DATA.districts;
@@ -31,19 +32,26 @@ const scene=new THREE.Scene();
 const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;
 const HOR=new THREE.Color(0xf0cfa4);scene.fog=new THREE.Fog(HOR,170,560);
 {const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#2f6fae');gr.addColorStop(.6,'#8fbbd8');gr.addColorStop(1,'#f0cfa4');g.fillStyle=gr;g.fillRect(0,0,4,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;scene.background=t;}
-const cam=new THREE.PerspectiveCamera(40,9/16,.5,900);
+const cam=new THREE.PerspectiveCamera(40,9/16,1,2800);
 const sun=new THREE.DirectionalLight(0xfff0d8,2.6);sun.position.set(40,60,30);scene.add(sun);scene.add(new THREE.HemisphereLight(0xbcd8ff,0x8a7a5a,.6));
 
 // base land (neighbouring states) + sea + AP slab
-const land=new THREE.Mesh(new THREE.PlaneGeometry(900,900),M(0x9a9a6c,{roughness:1}));land.rotation.x=-Math.PI/2;land.position.y=.5;scene.add(land);
-const seaMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},fog:false,side:THREE.DoubleSide,vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-fragmentShader:`uniform float uTime;varying vec3 vW;void main(){vec2 p=vW.xz*.13;float w=(sin(p.x*3.+uTime*.8)+sin(p.y*4.2-uTime*.6)+sin((p.x+p.y)*5.1+uTime*1.1))/3.;
-float xc=36.4-.772*(vW.z+29.);float sh=exp(-max(0.,vW.x-xc)/7.);vec3 deep=vec3(.02,.19,.33),shal=vec3(.06,.6,.66);vec3 c=mix(deep,shal,sh);c+=vec3(.05,.08,.08)*w;c+=pow(max(0.,w),8.)*vec3(1.,.85,.6)*.25;
-float f=smoothstep(190.,560.,length(vW-cameraPosition));c=mix(c,vec3(.94,.81,.64),f);gl_FragColor=vec4(c,1.);
+const seaMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uK:{value:1}},fog:false,side:THREE.DoubleSide,vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+fragmentShader:`uniform float uTime,uK;varying vec3 vW;void main(){vec2 p=vW.xz*.13;float w=(sin(p.x*3.+uTime*.8)+sin(p.y*4.2-uTime*.6)+sin((p.x+p.y)*5.1+uTime*1.1))/3.;
+float xc=36.4-.772*(vW.z+29.);float dx=vW.x-xc;float sh=dx>0.?exp(-dx/7.):exp(dx/2.);vec3 deep=vec3(.02,.19,.33),shal=vec3(.06,.6,.66);vec3 c=mix(deep,shal,sh);c+=vec3(.05,.08,.08)*w;c+=pow(max(0.,w),8.)*vec3(1.,.85,.6)*.25;
+float f=smoothstep(190.*uK,560.*uK,length(vW-cameraPosition));c=mix(c,vec3(.94,.81,.64),f);gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
-const seaG=new THREE.ShapeGeometry(toShape(SEA));seaG.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaG,seaMat);sea.position.y=.56;scene.add(sea);
+const seaG=new THREE.PlaneGeometry(3000,3000);seaG.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaG,seaMat);sea.position.set(0,.56,-50);scene.add(sea);
+
+// ---------- all-India map (real state outlines, satdixit/india-shapefiles) ----------
+const IND=(()=>{const g=new THREE.Group();scene.add(g);
+ const slab=(r,col,depth)=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,M(col,{roughness:1})));};
+ INDIA.union.forEach(r=>slab(r,0x8f9a6a,.48));
+ INDIA.states.forEach((st,k)=>{if(st.ap)return;const col=new THREE.Color().setHSL(.2+((k*37)%11)/110,.2,.56+((k*13)%7)/70);
+  st.rings.forEach(r=>{slab(r,col,.5);const pts=r.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.62,v.z);});g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5})));});});
+ return g;})();
 
 // district id texture (weighted voronoi) + terrain colour texture
 const TX=MAP.tx,TZ=MAP.tx,sx=bb.x1-bb.x0,sz=bb.z1-bb.z0;
@@ -125,10 +133,11 @@ const pins=cpos.map((v,i)=>{const g=new THREE.Group();const ring=new THREE.Mesh(
 
 // ---------- camera keys ----------
 const keys=[];
-const K=(ta,look,d,h,a,drift,vo=0,di=-1)=>keys.push({ta,look,d,h,a,dr:drift,vo,di});
+const K=(ta,look,d,h,a,drift,vo=0,di=-1,tr=1.3)=>keys.push({ta,look,d,h,a,dr:drift,vo,di,tr});
 const S=i=>SN[i].t0;
-K(0,CEN.clone().add(new THREE.Vector3(10,0,0)),70,38,1.9,-.05);
-K(S(1)+.2,CEN.clone(),24,122,-.78,.02);
+const INDIA_LOOK=P(80.4,22.3);
+K(0,INDIA_LOOK,90,780,0,0);                       // whole of India
+K(S(1)+.2,CEN.clone(),24,122,-.78,.02,0,-1,2.4);  // long zoom into Andhra Pradesh
 K(S(2)+.2,CEN.clone(),38,116,-.55,-.03);
 K(S(3)+.2,CEN.clone(),30,124,-1.0,.03);
 K(S(4)+.2,CEN.clone(),26,108,-.78,.02);
@@ -139,9 +148,9 @@ function keyLook(k,t){if(k.di<0)return k.look;const p=segs.filter(s=>s.di===k.di
  const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5,0));}
 const keyPos=(k,t)=>{const l=keyLook(k,t),an=k.a+k.dr*(t-k.ta);return{look:l,pos:l.clone().add(new THREE.Vector3(Math.sin(an)*k.d,k.h,Math.cos(an)*k.d))};};
 let curVO=0;
-function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-1.3)i=n;}
+function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-keys[n].tr)i=n;}
  const k=keys[i];let st=keyPos(k,t),vo=k.vo;
- if(i>0){const u=sm((t-(k.ta-1.3))/1.3);if(u<1){const p=keyPos(keys[i-1],t);const arc=clamp(p.look.distanceTo(st.look)*.25,0,16)*Math.sin(Math.PI*u);st={pos:p.pos.lerp(st.pos,u).add(new THREE.Vector3(0,arc,0)),look:p.look.lerp(st.look,u)};vo=lerp(keys[i-1].vo,k.vo,u);}}
+ if(i>0){const u=sm((t-(k.ta-k.tr))/k.tr);if(u<1){const p=keyPos(keys[i-1],t);const arc=clamp(p.look.distanceTo(st.look)*.25,0,16)*Math.sin(Math.PI*u);st={pos:p.pos.lerp(st.pos,u).add(new THREE.Vector3(0,arc,0)),look:p.look.lerp(st.look,u)};vo=lerp(keys[i-1].vo,k.vo,u);}}
  const dx=Math.sin(t*.7)*.04,dy=Math.cos(t*.9)*.03;
  cam.position.copy(st.pos).add(new THREE.Vector3(dx,dy,0));cam.lookAt(st.look);cam.updateMatrixWorld();
  cam.aspect=W/H;cam.updateProjectionMatrix();if(vo>.001)cam.setViewOffset(W,H,0,Math.round(vo*H),W,H);else cam.clearViewOffset();}
@@ -149,6 +158,7 @@ function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-
 // ---------- state at time t ----------
 function sentenceAt(t){let r=0;for(let i=0;i<SN.length;i++)if(t>=SN[i].t0-.05)r=i;return r;}
 function updateScene(t){
+ const ind=1-sm((t-.5)/2.3),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
  const si=sentenceAt(t),s=SN[si];
  // map colouring
@@ -187,6 +197,7 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
  let barVal=0,barMax=28,label='జిల్లాలు';
  if(showTags){
  if(si===0){const a=sm((t-.3)/.8);c.globalAlpha=a;c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.font=f(120);c.fillText('ఆంధ్రప్రదేశ్',540,330);c.font=f(70);c.fillStyle='#ffd27a';c.fillText('28 జిల్లాలు',540,450);c.shadowBlur=0;c.globalAlpha=1;barVal=num(0,28,(t-.5)/(s.t1-.5));}
+ if(t<3.4)pill(c,540,640,'భారతదేశం',64,'#ff9a2e',1-sm((t-1.7)/1.2));
  if(si>=1&&si<=3)barVal=si===3?num(0,28,(t-s.t0)/(s.t1-s.t0)):0;
  if(si===4)barVal=28;
  if(s.kind==='district'){barVal=s.di+1;const al=sm((t-s.t0)/.4)*(1-sm((t-s.t1)/.35+0));

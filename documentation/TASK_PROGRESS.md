@@ -17,3 +17,4 @@
 - v1.1 realism pass: 1024px terrain texture, baked hillshade relief, rocky high ground, coastal sand strip, soft contact shadows under landmark models (not yet visually verified on a GPU)
 - v1.2 real district boundaries (satdixit/india-shapefiles, 26 districts) via scripts/build_map.py -> src/mapdata.js; Markapuram & Polavaram carved from parents (approximate); district centres/pins now computed from real polygons; outline/coast from real data
 - v1.3 removed all 3D place models/teasers; places are shown only as your photo cards + flat map markers
+- v1.4 opening shot of full India (37 states/UTs) with a 2.4 s zoom into Andhra Pradesh; world-wide sea; fog scales with zoom (not yet visually verified on a GPU)
