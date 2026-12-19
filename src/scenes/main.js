@@ -47,10 +47,11 @@ const seaG=new THREE.PlaneGeometry(3000,3000);seaG.rotateX(-Math.PI/2);const sea
 
 // ---------- all-India map (real state outlines, satdixit/india-shapefiles) ----------
 const IND=(()=>{const g=new THREE.Group();scene.add(g);
- const slab=(r,col,depth)=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,M(col,{roughness:1})));};
- INDIA.union.forEach(r=>slab(r,0x8f9a6a,.48));
- INDIA.states.forEach((st,k)=>{if(st.ap)return;const col=new THREE.Color().setHSL(.2+((k*37)%11)/110,.2,.56+((k*13)%7)/70);
-  st.rings.forEach(r=>{slab(r,col,.5);const pts=r.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.62,v.z);});g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5})));});});
+ const side=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(.55),fog:false,toneMapped:false});
+ const slab=(r,col,depth)=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[new THREE.MeshBasicMaterial({color:col,fog:false,toneMapped:false}),side(col)]));};
+ INDIA.union.forEach(r=>slab(r,0xb9c47a,.48));
+ INDIA.states.forEach((st,k)=>{if(st.ap)return;const col=new THREE.Color().setHSL(((k*47)%100)/100,.5,.62);
+  st.rings.forEach(r=>{slab(r,col,.5);const pts=r.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.62,v.z);});g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,fog:false})));});});
  return g;})();
 
 // district id texture (weighted voronoi) + terrain colour texture
@@ -80,9 +81,9 @@ for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){const x=bb.x0+(i+.5)/TX*sx,z=bb.z0+(j
 tg.putImageData(img,0,0);
 const baseTex=new THREE.CanvasTexture(tc);baseTex.colorSpace=THREE.SRGBColorSpace;baseTex.flipY=false;baseTex.anisotropy=8;
 const idTex=new THREE.DataTexture(idData,TX,TZ,THREE.RGBAFormat);idTex.magFilter=idTex.minFilter=THREE.NearestFilter;idTex.needsUpdate=true;
-const topMat=new THREE.ShaderMaterial({uniforms:{tBase:{value:baseTex},tId:{value:idTex},uAct:{value:0},uCur:{value:-1},uTime:{value:0},uBox:{value:new THREE.Vector4(bb.x0,bb.z0,sx,sz)}},
+const topMat=new THREE.ShaderMaterial({uniforms:{tBase:{value:baseTex},tId:{value:idTex},uAct:{value:0},uCur:{value:-1},uFocus:{value:0},uTime:{value:0},uBox:{value:new THREE.Vector4(bb.x0,bb.z0,sx,sz)}},
 vertexShader:`varying vec2 vUv;uniform vec4 uBox;void main(){vec4 w=modelMatrix*vec4(position,1.);vUv=(w.xz-uBox.xy)/uBox.zw;gl_Position=projectionMatrix*viewMatrix*w;}`,
-fragmentShader:`uniform sampler2D tBase,tId;uniform float uAct,uCur,uTime;varying vec2 vUv;
+fragmentShader:`uniform sampler2D tBase,tId;uniform float uAct,uCur,uTime,uFocus;varying vec2 vUv;
 float idAt(vec2 u){return floor(texture2D(tId,u).r*255.+.5);}
 void main(){vec3 c=texture2D(tBase,vUv).rgb;float id=idAt(vUv);vec2 px=vec2(1.2/1024.);
 float a=idAt(vUv+vec2(px.x,0.)),b=idAt(vUv-vec2(px.x,0.)),d=idAt(vUv+vec2(0.,px.y)),e=idAt(vUv-vec2(0.,px.y));
@@ -90,8 +91,13 @@ float bd=step(.5,abs(a-id)+abs(b-id)+abs(d-id)+abs(e-id));
 float vis=step(id+.5,uAct);float act=1.-step(.5,abs(id-uCur));
 float lum=dot(c,vec3(.3,.59,.11));vec3 un=mix(vec3(lum),c,.35)*.72;
 c=mix(un,c*1.05,vis);
+c*=mix(1.,.5,uFocus*(1.-act));
 float pulse=.5+.5*sin(uTime*4.);
-c=mix(c,c*1.35+vec3(.16,.1,.02)*(.6+.4*pulse),act);
+c=mix(c,c*1.3+vec3(.2,.13,.02)*(.6+.4*pulse),act);
+vec2 p2=vec2(2.6/1024.);float a2=idAt(vUv+vec2(p2.x,0.)),b2=idAt(vUv-vec2(p2.x,0.)),d2=idAt(vUv+vec2(0.,p2.y)),e2=idAt(vUv-vec2(0.,p2.y));
+float eIn=act*step(.5,abs(a2-id)+abs(b2-id)+abs(d2-id)+abs(e2-id));
+float eOut=(1.-act)*step(.5,(1.-step(.5,abs(a2-uCur)))+(1.-step(.5,abs(b2-uCur)))+(1.-step(.5,abs(d2-uCur)))+(1.-step(.5,abs(e2-uCur))));
+c=mix(c,vec3(1.,.9,.45),max(eIn,eOut)*uFocus*(.75+.25*pulse));
 vec3 bc=mix(vec3(.85,.85,.8),vec3(1.,.78,.3),vis);bc=mix(bc,vec3(1.,.95,.6),act);
 c=mix(c,bc,bd*mix(.35,.9,max(vis,act)));
 gl_FragColor=vec4(c,1.);
@@ -100,8 +106,11 @@ gl_FragColor=vec4(c,1.);
 }`});
 const slabShape=toShape(POLY);
 const slabG=new THREE.ExtrudeGeometry(slabShape,{depth:.5,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:2});slabG.rotateX(-Math.PI/2);
-const slab=new THREE.Mesh(slabG,[topMat,M(0x6a5a3a,{roughness:.9})]);scene.add(slab);
+const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4a22,fog:false,toneMapped:false})]);scene.add(slab);
 const GY=.72;
+const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66,v.z);});
+const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));scene.add(apRim);
+const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.y=.615;scene.add(apShadow);
 // ghats hills (instanced), rivers
 {const geo=new THREE.ConeGeometry(.55,1,6),im=new THREE.InstancedMesh(geo,M(0xffffff,{roughness:.95,flatShading:true}),700);let n=0;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();
  const R=(s=>()=>{s=(s*16807)%2147483647;return s/2147483647;})(7);
@@ -138,7 +147,7 @@ const S=i=>SN[i].t0;
 const INDIA_LOOK=P(80.4,22.3);
 const ZS=IN+.3,ZE=S(1)+.2;                        // zoom window
 K(0,INDIA_LOOK,90,780,0,.012);                    // whole of India
-K(Math.max(.5,ZS-.2),INDIA_LOOK,90,650,.05,.012,0,-1,Math.max(.4,ZS-.2));  // slow push-in while the intro plays
+K(Math.max(.5,ZS-.2),INDIA_LOOK.clone().lerp(CEN,.4),90,600,.05,.012,0,-1,Math.max(.4,ZS-.2));  // slow push-in while the intro plays
 K(ZE,CEN.clone(),24,122,-.78,.02,0,-1,ZE-ZS);     // zoom into Andhra Pradesh
 K(S(2)+.2,CEN.clone(),38,116,-.55,-.03);
 K(S(3)+.2,CEN.clone(),30,124,-1.0,.03);
@@ -161,6 +170,7 @@ function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-
 function sentenceAt(t){let r=0;for(let i=0;i<SN.length;i++)if(t>=SN[i].t0-.05)r=i;return r;}
 function updateScene(t){
  const ind=1-sm((t-ZS)/(ZE-ZS)),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
+ {const H=3.2,up=sm((t-(IN-1.7))/1.0),dn=sm((t-(ZE-1.1))/1.0),L=H*up*(1-dn);slab.position.y=L;apRim.position.y=L;apRim.visible=L>.02;apShadow.visible=L>.02;apShadow.position.set(L*.35,.615,L*.35);}
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
  const si=sentenceAt(t),s=SN[si];
  // map colouring
@@ -169,7 +179,7 @@ function updateScene(t){
  if(s.kind==='district'){act=s.di+1;cur=s.di;}else if(si>4&&s.kind==='intro')act=0;
  if(s.kind==='outro'){act=28;if(si===33)cur=((t-s.t0)/(s.t1-s.t0)*30)|0;}
  if(si===1)cur=Math.floor((t-s.t0)/(s.t1-s.t0)*28);
- topMat.uniforms.uAct.value=act;topMat.uniforms.uCur.value=cur>27?-1:cur;
+ topMat.uniforms.uFocus.value=s.kind==='district'?1:0;topMat.uniforms.uAct.value=act;topMat.uniforms.uCur.value=cur>27?-1:cur;
  pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY;p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
  clouds.forEach(c=>{const u=c.userData;c.position.set(((u.x+t*.8+100)%200)-100,u.y,u.z);});
 }
