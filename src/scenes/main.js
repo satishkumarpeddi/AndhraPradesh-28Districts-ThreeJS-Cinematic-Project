@@ -110,20 +110,25 @@ gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
+// everything that belongs to Andhra Pradesh sits in apG, which is lifted out of India (see apOff)
+const apG=new THREE.Group();scene.add(apG);
+const RISE0=IN*.22,RISE1=IN*.68;                     // AP rises while the state borders are on screen
+const apRise=t=>sm((t-RISE0)/(RISE1-RISE0));
+const apOff=t=>-(LIFT-.1)*(1-apRise(t));
 const slabShape=toShape(POLY);
 const slabG=new THREE.ExtrudeGeometry(slabShape,{depth:.5+LIFT,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:2});slabG.rotateX(-Math.PI/2);
-const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4a22,fog:false,toneMapped:false})]);scene.add(slab);
+const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4a22,fog:false,toneMapped:false})]);apG.add(slab);
 const GY=.72+LIFT;
 const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66+LIFT,v.z);});
-const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));scene.add(apRim);
+const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));apG.add(apRim);
 const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.set(1.4,.64,1.4);scene.add(apShadow);
 // ghats hills (instanced), rivers
 {const geo=new THREE.ConeGeometry(.55,1,6),im=new THREE.InstancedMesh(geo,M(0xffffff,{roughness:.95,flatShading:true}),700);let n=0;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();
  const R=(s=>()=>{s=(s*16807)%2147483647;return s/2147483647;})(7);
  const lines=[ghats,nalla];for(let k=0;k<700;k++){const pl=lines[k%2],i=Math.floor(R()*(pl.length-1)),t=R(),a=pl[i],b=pl[i+1];const x=lerp(a.x,b.x,t)+(R()-.5)*7,z=lerp(a.z,b.z,t)+(R()-.5)*7;
   if(!inside(x,z,POLY))continue;const h=.25+R()*.55;m4.compose(new THREE.Vector3(x,GY+h/2-.02,z),q.setFromEuler(new THREE.Euler(0,R()*6,0)),new THREE.Vector3(.45+R()*.5,h,.45+R()*.5));im.setMatrixAt(n,m4);im.setColorAt(n,col.setHSL(.28+R()*.06,.35,.2+R()*.12));n++;}
- im.count=n;scene.add(im);}
-const river=(pts,w=.16)=>{const c=new THREE.CatmullRomCurve3(pts.map(a=>{const v=P(...a);v.y=GY+.03;return v;}));const m=new THREE.Mesh(new THREE.TubeGeometry(c,60,w,6),M(0x3a9ac4,{roughness:.05,clearcoat:1}));m.scale.y=.35;m.position.y=-.02;scene.add(m);};
+ im.count=n;apG.add(im);}
+const river=(pts,w=.16)=>{const c=new THREE.CatmullRomCurve3(pts.map(a=>{const v=P(...a);v.y=GY+.03;return v;}));const m=new THREE.Mesh(new THREE.TubeGeometry(c,60,w,6),M(0x3a9ac4,{roughness:.05,clearcoat:1}));m.scale.y=.35;m.position.y=-.02;apG.add(m);};
 river([[81.4,17.95],[81.6,17.5],[81.75,17.2],[81.78,17.0],[82.0,16.75],[82.3,16.62]]);
 river([[79.3,16.45],[79.7,16.55],[80.1,16.52],[80.6,16.52],[80.95,16.3],[81.0,15.95],[80.9,15.85]]);
 river([[78.3,15.95],[78.9,15.8],[79.4,15.5],[79.9,15.1]],.1);
@@ -176,6 +181,7 @@ function sentenceAt(t){let r=0;for(let i=0;i<SN.length;i++)if(t>=SN[i].t0-.05)r=
 function updateScene(t){
  const ind=1-sm((t-ZS)/(ZE-ZS)),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
+ apG.position.y=apOff(t);apShadow.material.opacity=.4*apRise(t);
  const si=sentenceAt(t),s=SN[si];
  // map colouring
  let act=28,cur=-1;
@@ -184,7 +190,7 @@ function updateScene(t){
  if(s.kind==='outro'){act=28;if(si===33)cur=((t-s.t0)/(s.t1-s.t0)*30)|0;}
  if(si===1)cur=Math.floor((t-s.t0)/(s.t1-s.t0)*28);
  topMat.uniforms.uFocus.value=s.kind==='district'?1:0;topMat.uniforms.uAct.value=act;topMat.uniforms.uCur.value=cur>27?-1:cur;
- pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY;p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
+ pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY+apG.position.y;p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
  clouds.forEach(c=>{const u=c.userData;c.position.set(((u.x+t*.8+100)%200)-100,u.y,u.z);});
 }
 
@@ -210,6 +216,9 @@ function inset(c,t,s){const al=sm((t-(ZE-.3))/.6)*(1-sm((t-(LEN-1.2))/.6));if(al
  c.fillStyle='#d8cba0';c.fill(indiaPath);c.fillStyle='#ffb938';c.fill(apPath);c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke(apPath);
  if(s.kind==='district'){const [lo,la]=MAP.cen[s.di],x=(lo-68)*IPX,y=(37.2-la)*IPX,r=7+3*Math.sin(t*6);c.beginPath();c.arc(x,y,r,0,6.283);c.fillStyle='#ff3b30';c.fill();c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();}
  c.textAlign='center';c.textBaseline='middle';c.font=f(26);c.fillStyle='#fff';c.fillText('భారతదేశం',118,262);c.restore();}
+// state-name labels shown on the India map before the zoom
+const STL=INDIA.states.filter(st=>st.rings.length).map(st=>{let best=null,ba=0;st.rings.forEach(r=>{let a=0,cx=0,cy=0;for(let i=0;i<r.length;i++){const [x0,y0]=r[i],[x1,y1]=r[(i+1)%r.length],w=x0*y1-x1*y0;a+=w;cx+=(x0+x1)*w;cy+=(y0+y1)*w;}a/=2;if(Math.abs(a)>Math.abs(ba)){ba=a;best=[cx/(6*a),cy/(6*a)];}});
+ return{n:st.n,ap:st.ap,area:Math.abs(ba),v:best?P(best[0],best[1]).add(new THREE.Vector3(0,.7,0)):null};}).filter(o=>o.v&&(o.area>2.2||o.ap));
 let showTags=true;
 const proj=(v)=>{const p=v.clone().project(cam);return{x:(p.x*.5+.5)*1080,y:(-p.y*.5+.5)*1920};};
 function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.height/1920,0,0);
@@ -221,6 +230,7 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
  let barVal=0,barMax=28,label='జిల్లాలు';
  if(showTags){
  if(si===0){const a=sm((t-s.t0)/.8);c.globalAlpha=a;c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.font=f(120);c.fillText('ఆంధ్రప్రదేశ్',540,330);c.font=f(70);c.fillStyle='#ffd27a';c.fillText('28 జిల్లాలు',540,450);c.shadowBlur=0;c.globalAlpha=1;barVal=num(0,28,(t-s.t0)/(s.t1-s.t0));}
+ if(t<ZE){const la=(1-sm((t-ZS)/(ZE-ZS)))*sm((t-.3)/.7);STL.forEach(o=>{const q=proj(o.v);if(q.x<30||q.x>1050)return;c.save();c.globalAlpha=la*(o.ap?1:.9);c.font=f(o.ap?34:21);c.textAlign='center';c.lineWidth=5;c.strokeStyle='rgba(20,16,8,.85)';c.strokeText(o.n,q.x,q.y);c.fillStyle=o.ap?'#ffe27a':'#fff';c.fillText(o.n,q.x,q.y);c.restore();});}
  if(t<IN+1.6)pill(c,540,640,'భారతదేశం',64,'#ff9a2e',sm((t-.4)/.8)*(1-sm((t-(IN+.2))/1.0)));
  if(si>=1&&si<=3)barVal=si===3?num(0,28,(t-s.t0)/(s.t1-s.t0)):0;
  if(si===4)barVal=28;
