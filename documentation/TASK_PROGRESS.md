@@ -20,3 +20,4 @@
 - v1.4 opening shot of full India (37 states/UTs) with a 2.4 s zoom into Andhra Pradesh; world-wide sea; fog scales with zoom (not yet visually verified on a GPU)
 - v1.5 4 s India opening (INTRO) before narration: slow push-in, then 2.9 s zoom to AP; all timings +4 s (video 138.4 s); voice-over auto-delayed in page player and render.js (not yet visually verified)
 - v1.6 India drawn opaque/vivid (unlit, no fog); AP rises with gold rim + shadow before the zoom and settles back; current district: others dimmed, thick pulsing gold outline (not yet visually verified)
+- v1.7 India is one solid single-colour landmass; Andhra Pradesh is a permanent raised plateau (LIFT=2.6) with gold rim and shadow, all AP content sits on top (not yet visually verified)

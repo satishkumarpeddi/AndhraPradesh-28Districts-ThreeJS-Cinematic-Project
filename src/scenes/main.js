@@ -46,12 +46,10 @@ float f=smoothstep(190.*uK,560.*uK,length(vW-cameraPosition));c=mix(c,vec3(.94,.
 const seaG=new THREE.PlaneGeometry(3000,3000);seaG.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaG,seaMat);sea.position.set(0,.56,-50);scene.add(sea);
 
 // ---------- all-India map (real state outlines, satdixit/india-shapefiles) ----------
+const LIFT=2.6;   // Andhra Pradesh stands this much above the rest of India
 const IND=(()=>{const g=new THREE.Group();scene.add(g);
- const side=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(.55),fog:false,toneMapped:false});
- const slab=(r,col,depth)=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[new THREE.MeshBasicMaterial({color:col,fog:false,toneMapped:false}),side(col)]));};
- INDIA.union.forEach(r=>slab(r,0xb9c47a,.48));
- INDIA.states.forEach((st,k)=>{if(st.ap)return;const col=new THREE.Color().setHSL(((k*47)%100)/100,.5,.62);
-  st.rings.forEach(r=>{slab(r,col,.5);const pts=r.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.62,v.z);});g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,fog:false})));});});
+ const top=new THREE.MeshBasicMaterial({color:0xd8cba0,fog:false,toneMapped:false}),side=new THREE.MeshBasicMaterial({color:0x8a7f5c,fog:false,toneMapped:false});
+ INDIA.union.forEach(r=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth:.5,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[top,side]));});
  return g;})();
 
 // district id texture (weighted voronoi) + terrain colour texture
@@ -105,12 +103,12 @@ gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`});
 const slabShape=toShape(POLY);
-const slabG=new THREE.ExtrudeGeometry(slabShape,{depth:.5,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:2});slabG.rotateX(-Math.PI/2);
+const slabG=new THREE.ExtrudeGeometry(slabShape,{depth:.5+LIFT,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:2});slabG.rotateX(-Math.PI/2);
 const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4a22,fog:false,toneMapped:false})]);scene.add(slab);
-const GY=.72;
-const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66,v.z);});
+const GY=.72+LIFT;
+const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66+LIFT,v.z);});
 const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));scene.add(apRim);
-const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.y=.615;scene.add(apShadow);
+const apShadow=new THREE.Mesh((()=>{const g=new THREE.ShapeGeometry(slabShape);g.rotateX(-Math.PI/2);return g;})(),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false,fog:false}));apShadow.position.set(1.4,.615,1.4);scene.add(apShadow);
 // ghats hills (instanced), rivers
 {const geo=new THREE.ConeGeometry(.55,1,6),im=new THREE.InstancedMesh(geo,M(0xffffff,{roughness:.95,flatShading:true}),700);let n=0;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();
  const R=(s=>()=>{s=(s*16807)%2147483647;return s/2147483647;})(7);
@@ -156,7 +154,7 @@ DS.forEach((d,i)=>K(S(5+i)+.55,cpos[i].clone(),17,14.5,.35+(i%3)*.12-.1,.06*(i%2
 K(S(33),CEN.clone(),30,120,-.78,.03);K(S(34),CEN.clone(),36,116,-.5,.03);K(S(35),CEN.clone(),26,124,-1.0,.03);
 K(S(36),CEN.clone(),15,130,-.78,.01);K(S(37),CEN.clone(),15,130,-.78,.01);K(S(38),CEN.clone(),15,132,-.78,.01);
 function keyLook(k,t){if(k.di<0)return k.look;const p=segs.filter(s=>s.di===k.di);let cur=p[0],prev=null;for(let i=0;i<p.length;i++){if(t>=p[i].t0)cur=p[i],prev=p[i-1]||null;}
- const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5,0));}
+ const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5+LIFT,0));}
 const keyPos=(k,t)=>{const l=keyLook(k,t),an=k.a+k.dr*(t-k.ta);return{look:l,pos:l.clone().add(new THREE.Vector3(Math.sin(an)*k.d,k.h,Math.cos(an)*k.d))};};
 let curVO=0;
 function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-keys[n].tr)i=n;}
@@ -170,7 +168,6 @@ function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-
 function sentenceAt(t){let r=0;for(let i=0;i<SN.length;i++)if(t>=SN[i].t0-.05)r=i;return r;}
 function updateScene(t){
  const ind=1-sm((t-ZS)/(ZE-ZS)),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
- {const H=3.2,up=sm((t-(IN-1.7))/1.0),dn=sm((t-(ZE-1.1))/1.0),L=H*up*(1-dn);slab.position.y=L;apRim.position.y=L;apRim.visible=L>.02;apShadow.visible=L>.02;apShadow.position.set(L*.35,.615,L*.35);}
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
  const si=sentenceAt(t),s=SN[si];
  // map colouring
