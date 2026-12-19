@@ -23,3 +23,4 @@
 - v1.7 India is one solid single-colour landmass; Andhra Pradesh is a permanent raised plateau (LIFT=2.6) with gold rim and shadow, all AP content sits on top (not yet visually verified)
 - v1.8 FIX: India slab was below the sea plane (invisible) -> now above it; India inset map (AP highlighted + current district dot) shown during the whole AP section (not yet visually verified)
 - v1.9 straight top-down north-up camera for all Andhra Pradesh shots (no orbit/tilt/drift)
+- v2.0 states drawn as separate coloured blocks with borders and name labels; AP now animates up from India level (LIFT); current district rises DL above AP; see documentation/WORKFLOW.md (not yet visually verified on a GPU)

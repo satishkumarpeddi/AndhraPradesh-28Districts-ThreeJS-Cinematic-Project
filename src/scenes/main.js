@@ -118,6 +118,42 @@ const apOff=t=>-(LIFT-.1)*(1-apRise(t));
 const slabShape=toShape(POLY);
 const slabG=new THREE.ExtrudeGeometry(slabShape,{depth:.5+LIFT,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:2});slabG.rotateX(-Math.PI/2);
 const slab=new THREE.Mesh(slabG,[topMat,new THREE.MeshBasicMaterial({color:0x6a4a22,fog:false,toneMapped:false})]);apG.add(slab);
+
+// ---------- district blocks: the district being narrated rises above the Andhra Pradesh plateau ----------
+const DL=1.5;                       // height of a risen district above Andhra Pradesh
+const SLAB_TOP=.6+LIFT;
+const distRings=(()=>{ // trace each district's outline from the id raster (interior kept on one side of every edge)
+ const W=TX+1,E=Array.from({length:28},()=>new Map());
+ const add=(id,a,b)=>{const m=E[id];if(!m.has(a))m.set(a,[]);m.get(a).push(b);};
+ for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){const v=idIdx[j*TX+i];if(v>27)continue;
+  const nb=(a,b)=>a<0||b<0||a>=TX||b>=TZ||idIdx[b*TX+a]!==v;
+  if(nb(i,j-1))add(v,j*W+i,j*W+i+1);
+  if(nb(i+1,j))add(v,j*W+i+1,(j+1)*W+i+1);
+  if(nb(i,j+1))add(v,(j+1)*W+i+1,(j+1)*W+i);
+  if(nb(i-1,j))add(v,(j+1)*W+i,j*W+i);}
+ const area=r=>{let a=0;for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
+ const dp=(pts,eps)=>{const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
+  while(st.length){const [a,b]=st.pop();let md=0,mi=-1;const A=pts[a],B=pts[b],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1e-9;
+   for(let k=a+1;k<b;k++){const d=Math.abs((pts[k][0]-A[0])*dy-(pts[k][1]-A[1])*dx)/L;if(d>md){md=d;mi=k;}}
+   if(md>eps&&mi>0){keep[mi]=1;st.push([a,mi],[mi,b]);}}
+  return pts.filter((_,k)=>keep[k]);};
+ return E.map(m=>{const rings=[];
+  while(m.size){const a0=m.keys().next().value;let a=a0;const pts=[];
+   for(;;){const nx=m.get(a);if(!nx)break;const b=nx.pop();if(!nx.length)m.delete(a);pts.push([a%W,(a/W)|0]);a=b;if(a===a0)break;}
+   if(pts.length>=8){const h=pts.length>>1;const r=[...dp(pts.slice(0,h+1),1.1),...dp(pts.slice(h).concat([pts[0]]),1.1).slice(1,-1)];if(r.length>=3&&Math.abs(area(r))>6)rings.push(r);}}
+  if(!rings.length)return{outer:[],holes:[]};
+  const big=rings.reduce((a,r)=>Math.abs(area(r))>Math.abs(area(a))?r:a),sg=Math.sign(area(big));
+  return{outer:rings.filter(r=>Math.sign(area(r))===sg),holes:rings.filter(r=>Math.sign(area(r))!==sg)};});})();
+const wpt=([i,j])=>new THREE.Vector2(bb.x0+i/TX*sx,-(bb.z0+j/TZ*sz));   // raster -> shape coords (x,-z)
+const inRing=(p,r)=>{let c=false;for(let i=0,k=r.length-1;i<r.length;k=i++)if((r[i].y>p.y)!==(r[k].y>p.y)&&p.x<(r[k].x-r[i].x)*(p.y-r[i].y)/(r[k].y-r[i].y)+r[i].x)c=!c;return c;};
+const distSide=new THREE.MeshBasicMaterial({color:0xb98a2e,fog:false,toneMapped:false});
+const distMesh=distRings.map(d=>{const g=new THREE.Group();
+ const outs=d.outer.map(r=>r.map(wpt)),holes=d.holes.map(r=>r.map(wpt));
+ outs.forEach(o=>{const sh=new THREE.Shape(o);holes.forEach(h=>{if(inRing(h[0],o))sh.holes.push(new THREE.Path(h));});
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:DL,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[topMat,distSide]));});
+ g.visible=false;apG.add(g);return g;});
+// 0..1 rise of district i at time t: up when its narration starts, back down as the next one begins
+const distRise=(i,t)=>{const s=SN[5+i];return sm((t-s.t0)/.9)*(1-sm((t-(s.t1-.4))/.7));};
 const GY=.72+LIFT;
 const apRimPts=POLY.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66+LIFT,v.z);});
 const apRim=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(apRimPts),new THREE.LineBasicMaterial({color:0xffd24a,fog:false}));apG.add(apRim);
@@ -166,7 +202,7 @@ DS.forEach((d,i)=>K(S(5+i)+.55,cpos[i].clone(),1.5,22,0,0,.13,i));
 K(S(33),CEN.clone(),2,124,0,0);K(S(34),CEN.clone(),2,122,0,0);K(S(35),CEN.clone(),2,124,0,0);
 K(S(36),CEN.clone(),2,130,0,0);K(S(37),CEN.clone(),2,130,0,0);K(S(38),CEN.clone(),2,132,0,0);
 function keyLook(k,t){if(k.di<0)return k.look;const p=segs.filter(s=>s.di===k.di);let cur=p[0],prev=null;for(let i=0;i<p.length;i++){if(t>=p[i].t0)cur=p[i],prev=p[i-1]||null;}
- const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5+LIFT,0));}
+ const u=sm((t-cur.t0)/.9);const base=cpos[k.di].clone();const a=prev?prev.pos:cur.pos;const target=prev?a.clone().lerp(cur.pos,u):cur.pos;return base.lerp(target,.7).add(new THREE.Vector3(0,.5+LIFT+DL*distRise(k.di,t),0));}
 const keyPos=(k,t)=>{const l=keyLook(k,t),an=k.a+k.dr*(t-k.ta);return{look:l,pos:l.clone().add(new THREE.Vector3(Math.sin(an)*k.d,k.h,Math.cos(an)*k.d))};};
 let curVO=0;
 function placeCamera(t){let i=0;for(let n=0;n<keys.length;n++){if(t>=keys[n].ta-keys[n].tr)i=n;}
@@ -182,6 +218,7 @@ function updateScene(t){
  const ind=1-sm((t-ZS)/(ZE-ZS)),fk=lerp(1,4.2,ind);scene.fog.near=170*fk;scene.fog.far=560*fk;seaMat.uniforms.uK.value=fk;
  seaMat.uniforms.uTime.value=t;topMat.uniforms.uTime.value=t;
  apG.position.y=apOff(t);apShadow.material.opacity=.4*apRise(t);
+ distMesh.forEach((g,i)=>{const r=distRise(i,t);g.visible=r>.003;g.scale.y=Math.max(r,.001);g.position.y=SLAB_TOP-.02;});
  const si=sentenceAt(t),s=SN[si];
  // map colouring
  let act=28,cur=-1;
@@ -190,7 +227,7 @@ function updateScene(t){
  if(s.kind==='outro'){act=28;if(si===33)cur=((t-s.t0)/(s.t1-s.t0)*30)|0;}
  if(si===1)cur=Math.floor((t-s.t0)/(s.t1-s.t0)*28);
  topMat.uniforms.uFocus.value=s.kind==='district'?1:0;topMat.uniforms.uAct.value=act;topMat.uniforms.uCur.value=cur>27?-1:cur;
- pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY+apG.position.y;p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
+ pins.forEach((p,i)=>{const t0=S(3)+i*(SN[3].t1-SN[3].t0)/30,u=(t-t0)/.5;p.visible=u>0&&t<S(33)+8;p.scale.setScalar(Math.max(.001,backOut(u))*(si<33?2.4:1.4));p.position.y=GY+apG.position.y+DL*distRise(i,t);p.children[0].material.opacity=.6+.35*Math.sin(t*4+i);});
  clouds.forEach(c=>{const u=c.userData;c.position.set(((u.x+t*.8+100)%200)-100,u.y,u.z);});
 }
 
@@ -239,7 +276,7 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
   c.font=f(34);c.fillStyle='rgba(255,255,255,.85)';}
  if(s.kind==='district'||(si<33&&si>=5)){ const act=segs.find(g=>t>=g.t0&&t<g.t1);const prev=act?segs[segs.indexOf(act)-1]:null;
   if(act){const u=sm((t-act.t0)/.5);if(prev&&u<1)card(c,prev,t,1-u,1,prev.pi);card(c,act,t,u,u,act.pi);
-   const v=proj(act.pos.clone().add(new THREE.Vector3(0,1.9,0)));const px=clamp(v.x,250,830),py=clamp(v.y-70,320,1050);
+   const v=proj(act.pos.clone().add(new THREE.Vector3(0,1.9+DL*distRise(act.di,t),0)));const px=clamp(v.x,250,830),py=clamp(v.y-70,320,1050);
    c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=3;c.beginPath();c.moveTo(px,py+30);c.lineTo(clamp(v.x,60,1020),clamp(v.y+10,330,1100));c.stroke();c.beginPath();c.arc(clamp(v.x,60,1020),clamp(v.y+10,330,1100),9,0,6.283);c.fillStyle='#ffa233';c.fill();
    pill(c,px,py,act.te,46,'#ffa233',u);}}
  if(s.kind==='outro'){barVal=28;const o=si-33;
