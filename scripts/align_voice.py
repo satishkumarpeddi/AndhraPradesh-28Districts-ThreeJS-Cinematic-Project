@@ -46,7 +46,8 @@ for k in range(K-2,0,-1): path.append(bk[k][path[-1]])
 path=path[::-1]
 starts=[vs]+[C[c][1] for c in path]; ends=[C[c][0] for c in path]+[ve]
 res=[dict(i=i,t0=round(a,2),t1=round(b,2)) for i,(a,b) in enumerate(zip(starts,ends))]
-json.dump(dict(length=round(dur,2),speech_start=round(vs,2),speech_end=round(ve,2),sentences=res),open(out,'w'),indent=1)
+pauses=[[round(a,2),round(b,2)] for a,b in runs if b-a>=.2 and a>vs and b<ve]
+json.dump(dict(pauses=pauses,length=round(dur,2),speech_start=round(vs,2),speech_end=round(ve,2),sentences=res),open(out,'w'),indent=1)
 print('audio %.2fs speech %.2f-%.2f cost %.2f'%(dur,vs,ve,best))
 for s,t in zip(res,S): 
     d=s['t1']-s['t0']; print('%2d %7.2f-%7.2f %5.2fs (x%.2f of predicted) %s'%(s['i'],s['t0'],s['t1'],d,d/(weight(t)*rate),t[:28]))

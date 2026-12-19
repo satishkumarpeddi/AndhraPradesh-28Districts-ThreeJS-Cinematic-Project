@@ -77,6 +77,13 @@ for i,(nm,pill,lat,lon,folder,pl) in enumerate(D):
         idx=s.find(key); assert idx>=0,(nm,key)
         places.append(dict(te=lab,frac=idx/len(s),img=img(folder,fn),type=ty))
     places[0]['frac']=0
+    if os.path.exists(AL):   # snap each later place to the voice's pause just before its name is spoken
+        s0,s1=out_s[5+i]['t0'],out_s[5+i]['t1']; dur=s1-s0
+        for pl_ in places[1:]:
+            pred=s0+pl_['frac']*dur
+            cand=[b+INTRO for a,b in al['pauses'] if s0<b+INTRO<s1 and abs(b+INTRO-pred)<1.0]
+            if cand:
+                tt=min(cand,key=lambda b:abs(b-pred)); pl_['frac']=min(.95,(tt-s0+.3-.1)/dur)
     dists.append(dict(name=nm,pill=pill,lat=lat,lon=lon,places=places))
 def b64(p): return base64.b64encode(open(p,'rb').read()).decode()
 fp='assets/fonts/noto-sans-telugu-'
