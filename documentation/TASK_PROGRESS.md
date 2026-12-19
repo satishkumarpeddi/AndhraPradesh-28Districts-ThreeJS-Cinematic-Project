@@ -1,0 +1,15 @@
+# Task progress
+## Done
+- [x] 28 districts verified (news: Polavaram, Markapuram added; effective 1 Jan 2026)
+- [x] Narration split into 39 sentences with timing (JSON, SRT), EN translation, storyboard table
+- [x] 25 procedural model types; map with 28 cells, rivers, sea, clouds
+- [x] Overlay, player (play, scrub, speed, quality, script panel, record, PNG export, voice-over load)
+- [x] Test stills at 14 times checked; contact sheet
+## To do / not verified
+- [ ] Full render on a real GPU (`npm run render:4k`) and speed check
+- [ ] Verify Record/PNG export and audio sync with the real Telugu voice
+- [ ] Check Kondaveedu Fort and Thotapalli Barrage district attribution
+- [ ] Split `src/scenes/main.js` into animations/cameras/lighting/materials
+- [ ] Optional: real district boundaries (GeoJSON), shadows, depth of field
+## Change log
+- v1.0 first complete version

@@ -1,0 +1,15 @@
+<!doctype html><html lang="te"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ఆంధ్రప్రదేశ్ – 28 జిల్లాలు</title>
+<style>html,body{margin:0;background:#0b0e14;color:#dfe6f0;font:14px system-ui,sans-serif;height:100%}
+#app{display:flex;gap:16px;height:100%;padding:10px;box-sizing:border-box}
+#stage{height:calc(100vh - 110px);aspect-ratio:9/16;background:#000;flex:none}#stage canvas{width:100%;height:100%;display:block}
+#side{flex:1;display:flex;flex-direction:column;min-width:260px}#ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select{background:#1d2533;color:#fff;border:1px solid #38445a;border-radius:6px;padding:6px 10px;cursor:pointer}
+#scrub{width:100%}#script{flex:1;overflow:auto;background:#10151f;border-radius:8px;padding:8px}#script p{margin:0 0 8px;padding:6px;border-radius:6px;opacity:.55;line-height:1.5}#script p.on{background:#24334f;opacity:1}
+#bar{width:calc((100vh - 110px)*9/16)}</style></head><body><div id="app"><div><div id="stage"></div><div id="bar"><input id="scrub" type="range" min="0" value="0"></div></div>
+<div id="side"><div id="ctl"><button id="play">▶</button><span id="time">0.0</span>
+<select id="speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+<select id="quality"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select>
+<label><input type="checkbox" id="tags" checked> tags</label><button id="fs">Fullscreen</button><button id="dl">Download script</button>
+<button id="rec">Record video (.webm)</button><button id="png">Export PNG frames</button><label>Voice-over: <input type="file" id="aud" accept="audio/*"></label></div>
+<div id="status"></div><div id="script"></div></div></div>
+<script>/*JS*/</script></body></html>

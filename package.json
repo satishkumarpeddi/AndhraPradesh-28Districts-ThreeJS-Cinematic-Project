@@ -1,0 +1,19 @@
+{
+  "name": "andhrapradesh-28districts-threejs-cinematic-project",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D Telugu documentary (Three.js, 9:16, 134.4 s) covering famous places of all 28 districts of Andhra Pradesh",
+  "scripts": {
+    "data": "python3 scripts/build_data.py",
+    "build": "npm run data && node scripts/export.js",
+    "render": "node scripts/render.js --quality 1080",
+    "render:4k": "node scripts/render.js --quality 2160"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "esbuild": "^0.24.0",
+    "playwright": "^1.48.0",
+    "@fontsource/noto-sans-telugu": "^5.1.0"
+  }
+}
