@@ -47,9 +47,17 @@ const seaG=new THREE.PlaneGeometry(3000,3000);seaG.rotateX(-Math.PI/2);const sea
 
 // ---------- all-India map (real state outlines, satdixit/india-shapefiles) ----------
 const LIFT=2.6;   // Andhra Pradesh stands this much above the rest of India
+// every state/UT is its own extruded block with its own colour and a visible border line
+const STATE_COL=[0xe8c872,0xa9d18e,0xf0a97a,0x8fc7d9,0xd7a4d9,0xf2d36b,0x9fd6b8,0xe59b9b,0xb6b9f0,0xc9dc7a];
 const IND=(()=>{const g=new THREE.Group();scene.add(g);
- const top=new THREE.MeshBasicMaterial({color:0xd8cba0,fog:false,toneMapped:false}),side=new THREE.MeshBasicMaterial({color:0x8a7f5c,fog:false,toneMapped:false});
- INDIA.union.forEach(r=>{const geo=new THREE.ExtrudeGeometry(toShape(r),{depth:.62,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[top,side]));});
+ const side=new THREE.MeshBasicMaterial({color:0x6f6446,fog:false,toneMapped:false});
+ const lineMat=new THREE.LineBasicMaterial({color:0x3a3320,fog:false,toneMapped:false});
+ INDIA.states.forEach((st,si)=>{
+  const top=new THREE.MeshBasicMaterial({color:st.ap?0xe8c872:STATE_COL[si%STATE_COL.length],fog:false,toneMapped:false});
+  st.rings.forEach(r=>{
+   const geo=new THREE.ExtrudeGeometry(toShape(r),{depth:.62,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);g.add(new THREE.Mesh(geo,[top,side]));
+   const pts=r.map(([lo,la])=>{const v=P(lo,la);return new THREE.Vector3(v.x,.66,v.z);});
+   const ln=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),lineMat);g.add(ln);});});
  return g;})();
 
 // district id texture (weighted voronoi) + terrain colour texture
