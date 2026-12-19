@@ -13,6 +13,8 @@ args.push('-c:v','libx264','-crf','12','-preset','slow','-pix_fmt','yuv420p');
 if(a.audio)args.push('-c:a','aac','-b:a','192k','-shortest');
 args.push(a.out);
 const ff=spawn('ffmpeg',args,{stdio:['pipe','inherit','inherit']});
+ff.on('error',e=>{console.error('Could not start ffmpeg (is it installed and on PATH?):',e.message);process.exit(1);});
+ff.stdin.on('error',()=>{});
 const b=await chromium.launch({args:['--ignore-gpu-blocklist','--enable-gpu-rasterization','--use-angle=default']});
 const pg=await b.newPage({viewport:{width:1280,height:900}});
 await pg.goto(pathToFileURL(path.resolve('output/explainer.html')).href+'?q='+a.quality);

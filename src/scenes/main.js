@@ -172,7 +172,7 @@ function card(c,sg,t,alpha,slide,seed){c.save();const x=90,w=900,h=540,y=1120+(1
 const NOISE=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),d=g.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255;}g.putImageData(d,0,0);return c;})();
 const IM=segs.map(s=>s.im);
 let showTags=true;
-const proj=(v)=>{const p=v.clone().project(cam);const vo=cam.view?cam.view.offsetY/H:0;return{x:(p.x*.5+.5)*1080,y:((-p.y*.5+.5)+ -0)*1920};};
+const proj=(v)=>{const p=v.clone().project(cam);return{x:(p.x*.5+.5)*1080,y:(-p.y*.5+.5)*1920};};
 function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.height/1920,0,0);
  c.drawImage(gl,0,0,1080,1920);
  // vignette
@@ -188,15 +188,13 @@ function overlay(t,frame){const c=ctx;c.setTransform(out.width/1080,0,0,out.heig
  if(s.kind==='district'){barVal=s.di+1;const al=sm((t-s.t0)/.4)*(1-sm((t-s.t1)/.35+0));
   c.globalAlpha=1;pill(c,540,170,DS[s.di].pill+' జిల్లా',54,'#3ddc84',clamp(sm((t-s.t0+.1)/.4)));
   c.font=f(34);c.fillStyle='rgba(255,255,255,.85)';}
- const cs=segs.filter(g=>t>=g.t0-.01&&t<g.t1+.6&&(s.kind==='district'||g.t1>t));
- if(s.kind==='district'||si===33-1+0){}
  if(s.kind==='district'||(si<33&&si>=5)){ const act=segs.find(g=>t>=g.t0&&t<g.t1);const prev=act?segs[segs.indexOf(act)-1]:null;
   if(act){const u=sm((t-act.t0)/.5);if(prev&&u<1)card(c,prev,t,1-u,1,prev.pi);card(c,act,t,u,u,act.pi);
    const v=proj(act.pos.clone().add(new THREE.Vector3(0,1.9,0)));const px=clamp(v.x,250,830),py=clamp(v.y-70,320,1050);
    c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=3;c.beginPath();c.moveTo(px,py+30);c.lineTo(clamp(v.x,60,1020),clamp(v.y+10,330,1100));c.stroke();c.beginPath();c.arc(clamp(v.x,60,1020),clamp(v.y+10,330,1100),9,0,6.283);c.fillStyle='#ffa233';c.fill();
    pill(c,px,py,act.te,46,'#ffa233',u);}}
  if(s.kind==='outro'){barVal=28;const o=si-33;
-  if(o<=2){const tt=t-S(34)+(o===0?-.0:0);[[1,1400,1],[-1,1650,2.2]].forEach(([dir,y,sp],ri)=>{for(let k=-1;k<7;k++){const cw=330,idx=Math.floor((t*(dir>0?1:-1)*620)/cw)+k+ri*30;const x=((k*cw)-((t*620*dir)%cw+cw)%cw)+(dir>0?0:0);
+  if(o<=2){[[1,1400,1],[-1,1650,2.2]].forEach(([dir,y,sp],ri)=>{for(let k=-1;k<7;k++){const cw=330;const x=(k*cw)-((t*620*dir)%cw+cw)%cw;
     const ii=((Math.floor((t*620*dir)/cw)+k)%IM.length+IM.length+ri*30)%IM.length;c.save();c.globalAlpha=.95*sm((t-S(33))/.6);rr(c,x+10,y-110,cw-20,220,22);c.clip();cover(c,IM[ii],x+10,y-110,cw-20,220);c.restore();}});}
   if(o===3||o===4){const bt=1+.1*Math.sin(t*8);c.save();c.translate(540,1300);c.scale(bt*sm((t-s.t0)/.5)*5,bt*sm((t-s.t0)/.5)*5);c.beginPath();c.moveTo(0,25);c.bezierCurveTo(-40,-5,-30,-40,0,-18);c.bezierCurveTo(30,-40,40,-5,0,25);c.fillStyle='#ff3b5c';c.fill();c.restore();
    if(o===4)pill(c,540,1470,'లైక్ చేయండి',56,'#ff3b5c',sm((t-s.t0)/.5));}
@@ -222,27 +220,28 @@ async function init(){
  await Promise.all(IM.map(i=>i.decode().catch(()=>{})));
  document.getElementById('stage').appendChild(out);buildUI();renderAt(0);window.__ready=true;}
 window.__render=renderAt;window.__setSize=setSize;window.__setTags=v=>showTags=v;
-let T=0,playing=false,speed=1,last=0,audio=null;
+let T=0,playing=false,speed=1,last=0,audio=null,audioSrc=null,audioCtx=null,audioDst=null;
+const seek=v=>{T=clamp(v,0,LEN);if(audio)audio.currentTime=T;};
 function buildUI(){
  const $=id=>document.getElementById(id);const sc=$('scrub'),tl=$('time'),pl=$('play'),panel=$('script');
  SN.forEach((s,i)=>{const d=document.createElement('p');d.textContent=s.te;d.id='s'+i;panel.appendChild(d);});
- pl.onclick=()=>{playing=!playing;pl.textContent=playing?'⏸':'▶';last=performance.now();if(audio){playing?audio.play():audio.pause();}};
- sc.max=LEN;sc.step=1/FPS;sc.oninput=()=>{T=+sc.value;if(audio)audio.currentTime=T;};
- $('speed').onchange=e=>speed=+e.target.value;
+ pl.onclick=()=>{playing=!playing;if(playing&&T>=LEN)seek(0);pl.textContent=playing?'⏸':'▶';last=performance.now();if(audio){if(playing)audio.play().catch(()=>{});else audio.pause();}};
+ sc.max=LEN;sc.step=1/FPS;sc.oninput=()=>seek(+sc.value);
+ $('speed').onchange=e=>{speed=+e.target.value;if(audio)audio.playbackRate=speed;};
  $('quality').onchange=e=>{const v=e.target.value;({'720':()=>setSize(720,1280),'1080':()=>setSize(1080,1920),'2160':()=>setSize(2160,3840)})[v]();};
  $('tags').onchange=e=>showTags=e.target.checked;
  $('fs').onclick=()=>$('stage').requestFullscreen&&$('stage').requestFullscreen();
  $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SN.map(s=>s.te).join('\n\n')],{type:'text/plain'}));a.download='voiceover_script_te.txt';a.click();};
- $('aud').onchange=e=>{const f=e.target.files[0];if(f){audio=new Audio(URL.createObjectURL(f));}};
- $('rec').onclick=async()=>{const st=out.captureStream(FPS);let ac;if(audio){ac=new AudioContext();const src=ac.createMediaElementSource(audio),dst=ac.createMediaStreamDestination();src.connect(dst);src.connect(ac.destination);dst.stream.getAudioTracks().forEach(t=>st.addTrack(t));}
-  const mr=new MediaRecorder(st,{mimeType:'video/webm;codecs=vp9',videoBitsPerSecond:40e6});const ch=[];mr.ondataavailable=e=>ch.push(e.data);
+ $('aud').onchange=e=>{const f=e.target.files[0];if(f){if(audio)audio.pause();audio=new Audio(URL.createObjectURL(f));audioSrc=null;audio.currentTime=T;}};
+ $('rec').onclick=async()=>{const st=out.captureStream(FPS);if(audio){if(!audioSrc){audioCtx=audioCtx||new AudioContext();audioSrc=audioCtx.createMediaElementSource(audio);audioDst=audioCtx.createMediaStreamDestination();audioSrc.connect(audioDst);audioSrc.connect(audioCtx.destination);}if(audioCtx.state==='suspended')await audioCtx.resume();audioDst.stream.getAudioTracks().forEach(t=>st.addTrack(t));}
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));const mr=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:40e6}:{videoBitsPerSecond:40e6});const ch=[];mr.ondataavailable=e=>ch.push(e.data);
   mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='andhra_pradesh.webm';a.click();playing=false;pl.textContent='▶';};
-  T=0;if(audio){audio.currentTime=0;audio.play();}mr.start();playing=true;speed=1;last=performance.now();const chk=setInterval(()=>{if(T>=LEN-.05){clearInterval(chk);mr.stop();if(audio)audio.pause();}},200);};
+  seek(0);if(audio)audio.play().catch(()=>{});mr.start();playing=true;speed=1;last=performance.now();const chk=setInterval(()=>{if(T>=LEN-.05){clearInterval(chk);mr.stop();if(audio)audio.pause();}},200);};
  $('png').onclick=async()=>{if(!window.showDirectoryPicker){alert('Use Chrome or Edge');return;}const dir=await showDirectoryPicker();const n=Math.round(LEN*FPS);const st=$('status');
   for(let i=0;i<n;i++){renderAt(i/FPS);const b=await new Promise(r=>out.toBlob(r,'image/png'));const fh=await dir.getFileHandle('frame_'+String(i+1).padStart(4,'0')+'.png',{create:true});const w=await fh.createWritable();await w.write(b);await w.close();st.textContent='frame '+(i+1)+'/'+n;}
   st.textContent='Done. Run: ffmpeg -framerate 30 -i frame_%04d.png -i voice.mp3 -c:v libx264 -crf 14 -pix_fmt yuv420p -c:a aac -shortest out.mp4';};
- window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();pl.click();}if(e.code==='ArrowRight'){T=Math.min(LEN,T+2);}if(e.code==='ArrowLeft'){T=Math.max(0,T-2);}});
- let lastS=-1;function loop(now){requestAnimationFrame(loop);if(playing){T+=(now-last)/1000*speed;last=now;if(audio&&speed===1)T=audio.currentTime||T;if(T>=LEN){T=LEN;playing=false;pl.textContent='▶';}}
+ window.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('select,input[type=file],input[type=text]'))return;if(e.code==='Space'){e.preventDefault();pl.click();}if(e.code==='ArrowRight')seek(T+2);if(e.code==='ArrowLeft')seek(T-2);});
+ let lastS=-1;function loop(now){requestAnimationFrame(loop);if(playing){T+=(now-last)/1000*speed;last=now;if(audio&&speed===1&&!audio.paused)T=audio.currentTime;if(T>=LEN){T=LEN;playing=false;pl.textContent='▶';}}
   renderAt(T);sc.value=T;tl.textContent=T.toFixed(1)+' / '+LEN+' s';const si=sentenceAt(T);if(si!==lastS){lastS=si;document.querySelectorAll('#script p').forEach(p=>p.classList.remove('on'));const e=$('s'+si);e.classList.add('on');e.scrollIntoView({block:'center'});}}
  requestAnimationFrame(loop);}
 init();
