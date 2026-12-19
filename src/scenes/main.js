@@ -320,6 +320,7 @@ function buildUI(){
  $('tags').onchange=e=>showTags=e.target.checked;
  $('fs').onclick=()=>$('stage').requestFullscreen&&$('stage').requestFullscreen();
  $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SN.map(s=>s.te).join('\n\n')],{type:'text/plain'}));a.download='voiceover_script_te.txt';a.click();};
+ if(DATA.voice){audio=new Audio(DATA.voice);}   // voice-over embedded by build_data.py (assets/audio/voice.mp3)
  $('aud').onchange=e=>{const f=e.target.files[0];if(f){if(audio)audio.pause();audio=new Audio(URL.createObjectURL(f));audioSrc=null;syncAudio();}};
  $('rec').onclick=async()=>{const st=out.captureStream(FPS);if(audio){if(!audioSrc){audioCtx=audioCtx||new AudioContext();audioSrc=audioCtx.createMediaElementSource(audio);audioDst=audioCtx.createMediaStreamDestination();audioSrc.connect(audioDst);audioSrc.connect(audioCtx.destination);}if(audioCtx.state==='suspended')await audioCtx.resume();audioDst.stream.getAudioTracks().forEach(t=>st.addTrack(t));}
   const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));const mr=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:40e6}:{videoBitsPerSecond:40e6});const ch=[];mr.ondataavailable=e=>ch.push(e.data);

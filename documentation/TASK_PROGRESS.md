@@ -24,3 +24,4 @@
 - v1.8 FIX: India slab was below the sea plane (invisible) -> now above it; India inset map (AP highlighted + current district dot) shown during the whole AP section (not yet visually verified)
 - v1.9 straight top-down north-up camera for all Andhra Pradesh shots (no orbit/tilt/drift)
 - v2.0 states drawn as separate coloured blocks with borders and name labels; AP now animates up from India level (LIFT); current district rises DL above AP; see documentation/WORKFLOW.md (not yet visually verified on a GPU)
+- v2.1 timeline now follows the real voice-over (assets/audio/voice.mp3, 193.13 s): scripts/align_voice.py measures every sentence start/end from the silent gaps; build_data.py uses them (video 199.6 s); voice embedded in explainer.html

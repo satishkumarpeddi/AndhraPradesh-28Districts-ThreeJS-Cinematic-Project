@@ -29,3 +29,11 @@ District shapes come from [satdixit/india-shapefiles](https://github.com/satdixi
 
 ## India map and zoom
 The film opens on the whole of India (real state outlines from `INDIA/INDIA_STATES.geojson`, generated into `src/indiadata.js` by `scripts/build_india.py`), holds for a 4 s silent opening (`INTRO` in `scripts/build_data.py`), then zooms into Andhra Pradesh as the narration starts. The voice-over is delayed by `INTRO` automatically: in the page player and by `scripts/render.js`, so use your original, unpadded `voice.mp3`. Places are shown only as your photo cards (no 3D place models).
+
+## Syncing the visuals to your voice
+Put the recording at `assets/audio/voice.wav` or `voice.mp3` (unpadded, same script as `narration_te.txt`), then:
+```
+python3 scripts/align_voice.py assets/audio/voice.wav   # finds the 39 sentence start/end times -> voice_alignment.json
+npm run build                                           # timeline, camera, district rises and cards follow those times
+```
+The mp3 is embedded in `output/explainer.html` so it plays with sound. `render.js` delays it by the 4 s India opening.
